@@ -68,7 +68,7 @@ export default function Home() {
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link href="/analyze" className="btn" data-track="cta" data-track-subject="hero-analyze">Analyze a token</Link>
           <Link href="/screener" className="btn-ghost" data-track="cta" data-track-subject="hero-screener">Open the screener</Link>
-          <a href="#pricing" data-track="join_now" data-track-subject="hero" className="inline-flex min-h-[5rem] items-center justify-center rounded-xl bg-emerald-500 px-8 py-4 text-2xl font-semibold text-[#04101b] transition hover:bg-emerald-400">
+          <a href="#pricing" data-track="join_now" data-track-subject="hero" className="inline-flex min-h-[2.5rem] items-center justify-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-[#04101b] transition hover:bg-emerald-400">
             Join now
           </a>
           <Link href="/methodology" className="px-2 text-sm text-muted underline-offset-4 hover:text-white hover:underline" data-track="cta" data-track-subject="hero-methodology">How scoring works</Link>
