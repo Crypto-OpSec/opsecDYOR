@@ -33,24 +33,28 @@ export default function AdConsent() {
   const gpc = privacySignal();
   return (
     <div role="dialog" aria-labelledby="ad-consent-title" aria-describedby="ad-consent-text"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-edge bg-panel px-4 py-4 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:max-w-md sm:rounded-xl sm:border">
-      <h2 id="ad-consent-title" className="text-sm font-semibold text-white">Ad measurement</h2>
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-edge bg-panel px-4 py-2.5 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:max-w-md sm:rounded-xl sm:border sm:py-4">
+      <h2 id="ad-consent-title" className="sr-only sm:not-sr-only sm:text-sm sm:font-semibold sm:text-white">Ad measurement</h2>
       {gpc ? (
         <>
-          <p id="ad-consent-text" className="mt-1.5 text-sm text-muted">
+          <p id="ad-consent-text" className="text-xs text-muted sm:mt-1.5 sm:text-sm">
             Your browser sends Global Privacy Control or Do Not Track, so X&apos;s ad pixel stays off and nothing is sent
             to X. Visits are counted without cookies. <Link href="/privacy" className="text-brand hover:text-brand2">Privacy</Link>
           </p>
-          <div className="mt-3 flex"><button type="button" className="btn-ghost flex-1" onClick={() => setAsk(false)}>Close</button></div>
+          <div className="mt-2 flex sm:mt-3"><button type="button" className="btn-ghost flex-1 py-1 text-xs sm:py-2 sm:text-sm" onClick={() => setAsk(false)}>Close</button></div>
         </>
       ) : (<>
-      <p id="ad-consent-text" className="mt-1.5 text-sm text-muted">
-        May we load X&apos;s ad pixel? It tells us whether our ads on X bring people here, including sign-ups and
-        purchases. Visits are counted without cookies either way. <Link href="/privacy" className="text-brand hover:text-brand2">Privacy</Link>
+      <div className="flex items-center gap-2 sm:block">
+      <p id="ad-consent-text" className="min-w-0 flex-1 text-xs text-muted sm:mt-1.5 sm:text-sm">
+        <span className="sm:hidden">Load X&apos;s ad pixel to measure our ads?</span>
+        <span className="hidden sm:inline">May we load X&apos;s ad pixel? It tells us whether our ads on X bring people here, including sign-ups and
+        purchases. Visits are counted without cookies either way.</span>{" "}
+        <Link href="/privacy" className="text-brand hover:text-brand2">Privacy</Link>
       </p>
-      <div className="mt-3 flex gap-2">
-        <button type="button" className="btn-ghost flex-1" onClick={() => writeConsent("denied")}>No thanks</button>
-        <button type="button" className="btn-ghost flex-1" onClick={() => writeConsent("granted")}>Allow</button>
+      <div className="flex shrink-0 gap-2 sm:mt-3">
+        <button type="button" className="btn-ghost px-3 py-1 text-xs sm:flex-1 sm:py-2 sm:text-sm" onClick={() => writeConsent("denied")}>No thanks</button>
+        <button type="button" className="btn-ghost px-3 py-1 text-xs sm:flex-1 sm:py-2 sm:text-sm" onClick={() => writeConsent("granted")}>Allow</button>
+      </div>
       </div>
       </>)}
     </div>

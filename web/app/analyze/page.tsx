@@ -1,6 +1,7 @@
 "use client";
 import { track } from "@/lib/analytics";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api, type Analysis, type Candidate, type SearchResult } from "@/lib/api";
 import CoinPicker from "@/components/CoinPicker";
@@ -28,6 +29,14 @@ export default function AnalyzePage() {
   );
 }
 
+// One-tap examples: their token pages are pre-scored, so a score shows in a second or two.
+const EXAMPLES: [string, string][] = [
+  ["bitcoin", "BTC"],
+  ["ethereum", "ETH"],
+  ["aave", "AAVE"],
+  ["pepe", "PEPE"],
+];
+
 const PEER_MODES: [string, string][] = [
   ["class", "Same asset class (fairest)"],
   ["stored", "Last saved run"],
@@ -48,10 +57,27 @@ function AnalyzeInner() {
   const [choices, setChoices] = useState<SearchResult | null>(null);
   const [searching, setSearching] = useState(false);
   const hydrated = useAppStateHydrated();
+  const [busyQ, setBusyQ] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const statusRef = useRef<HTMLDivElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const busy = loading || searching;
+
+  // While a search runs, count the seconds and keep the progress card in view, so a
+  // phone visitor sees the work happening instead of a button that only changes its text.
+  useEffect(() => {
+    if (!busy) return;
+    setElapsed(0);
+    const started = Date.now();
+    const t = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    requestAnimationFrame(() => statusRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    return () => clearInterval(t);
+  }, [busy]);
 
   const runQuery = useCallback(async (query: string) => {
     if (!query.trim()) return;
     track("analyze_run", query.trim());
+    setBusyQ(query.trim());
     setLoading(true);
     setError(null);
     setResult(null);
@@ -59,6 +85,8 @@ function AnalyzeInner() {
     try {
       setResult(await api.analyze(query.trim(), peerMode, penalize));
       setLastQ(query.trim());
+      // bring the score into view (below the fold on a phone)
+      requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (err: any) {
       setError(err.message ?? "Analysis failed");
     } finally {
@@ -73,6 +101,7 @@ function AnalyzeInner() {
     const query = q.trim();
     if (!query) return;
     setChoices(null);
+    setBusyQ(query);
     setSearching(true);
     let found: SearchResult | null = null;
     try { found = await api.search(query); } catch { found = null; }
@@ -150,7 +179,7 @@ function AnalyzeInner() {
               {label}
             </button>
           ))}
-          <button type="submit" className="btn w-full sm:ml-auto sm:w-auto" disabled={loading || searching || !q.trim()}>
+          <button type="submit" className="btn w-full sm:ml-auto sm:w-auto" disabled={busy || !q.trim()}>
             {loading ? "Analyzing..." : searching ? "Searching..." : "Analyze"}
           </button>
         </div>
@@ -159,16 +188,36 @@ function AnalyzeInner() {
           <span>Penalize a missing <span className="text-white">core</span> domain{" "}
           <span className="text-muted/70">(a DeFi app with no fees or revenue is floored, not let off)</span></span>
         </label>
+        <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-3">
+          <span className="text-xs text-muted">Or see a scored example:</span>
+          {EXAMPLES.map(([id, sym]) => (
+            <Link key={id} href={`/token/${id}`} onClick={() => track("analyze_example", id)}
+              className="pill border border-edge text-white hover:border-brand hover:text-brand">
+              {sym}
+            </Link>
+          ))}
+        </div>
       </form>
 
-      {loading && <div className="card"><Spinner label="Resolving + scoring live..." /></div>}
+      {busy && (
+        <div ref={statusRef} role="status" aria-live="polite" className="card scroll-mt-20 border-brand/40">
+          <Spinner label={searching ? `Finding ${busyQ}...` : `Scoring ${busyQ} live against its peers...`} />
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-edge">
+            <div className="h-full rounded-full bg-brand transition-all duration-1000"
+              style={{ width: `${Math.min(95, Math.round((elapsed / 18) * 100))}%` }} />
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            {elapsed}s. A live score pulls fresh market, on-chain and peer data, so it takes about 15 to 20 seconds.
+          </p>
+        </div>
+      )}
       {error && (
         <div className="card border-rose-500/30 bg-rose-500/10 text-rose-200">
           Could not analyze <b>{q}</b>: {error}
         </div>
       )}
       {result && result.resolved && (
-        <>
+        <div ref={resultRef} className="scroll-mt-20 space-y-6">
           {!!result.resolved.alternatives?.length && (
             <div className="card text-sm text-muted">
               Showing <b className="text-white">{result.resolved.name}</b> ({result.resolved.symbol}, <code>{result.resolved.gecko_id}</code>)
@@ -196,7 +245,7 @@ function AnalyzeInner() {
             {memoLoading && <div className="mt-3"><Spinner label="Composing the write-up..." /></div>}
             {memo && <div className="mt-4"><Markdown text={memo} /></div>}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
