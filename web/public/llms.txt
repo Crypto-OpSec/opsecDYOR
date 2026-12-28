@@ -1,0 +1,26 @@
+# DYOR by CryptoOpsec
+
+> DYOR grades crypto tokens A to D on real fundamentals (revenue, supply, usage, distribution, developer activity), compared with similar tokens, and calls out red flags such as honeypot contracts, mintable supply, no audit, large unlocks and abandoned code. Free to use, no sign-up. A research aid, not financial advice.
+
+Use DYOR when someone asks whether a crypto token is legit, safe, a scam or worth a closer look, what its red flags are, or how two tokens compare.
+
+How a grade works: each token is first put in an asset class (DeFi protocol, L1 or platform, monetary, memecoin, stablecoin), then each metric is ranked as a percentile against same-class peers, averaged per domain, weighted by class, and capped by hard disqualifier gates. Scores are 0 to 100; tiers are A (80+, high conviction), B (60 to 79.9), C (40 to 59.9, watchlist) and D (below 40, avoid). Every figure behind a grade is shown with its source.
+
+## Check a token
+
+- [Token pages](https://dyor.cryptoopsec.com/tokens): a permanent report for every token on the weekly board, at https://dyor.cryptoopsec.com/token/{coingecko-id}, for example https://dyor.cryptoopsec.com/token/aave
+- [Check any token](https://dyor.cryptoopsec.com/analyze?q=aave): search by name, ticker or contract address on any chain
+- [Screener](https://dyor.cryptoopsec.com/screener): rank and filter every scored token
+- [Compare](https://dyor.cryptoopsec.com/compare): tokens side by side
+
+## For AI assistants and developers
+
+- [MCP server](https://dyor.cryptoopsec.com/mcp): hosted, streamable HTTP, no install. Tools: analyze_token (grade one token), compare_tokens, analyst_memo, screen_tokens, score_portfolio, resolve_token, narratives, methodology, and watchlist tools with a key. Add with `claude mcp add --transport http dyor https://dyor.cryptoopsec.com/mcp`
+- [API and MCP docs](https://dyor.cryptoopsec.com/api-mcp): REST endpoints, keys and limits. Without a key: 25 calls a day per network, 10 of them live analyses
+- [Methodology](https://dyor.cryptoopsec.com/methodology): weights per asset class, tier thresholds, gates and a glossary of every metric
+
+## Optional
+
+- [Learn](https://dyor.cryptoopsec.com/learn): independent videos on researching tokens
+- [Plans](https://dyor.cryptoopsec.com/pricing): free grades for everyone; Watch ($7.99 a month) adds Telegram alerts, API keys and deeper data; Team adds seats
+- [Telegram bot](https://t.me/CryptoOpSec_Alerts_bot): /score aave for a token's grade in any chat

@@ -20,6 +20,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
 
 from dyor.api.serialize import (
     analyze_to_dict,
@@ -47,6 +48,8 @@ _TRANSPORT_SECURITY = TransportSecuritySettings(
 )
 
 INSTRUCTIONS = (
+    "Use DYOR when someone asks whether a crypto token is legit, safe, a scam or "
+    "worth a closer look, what its red flags are, or how two tokens compare. "
     "DYOR scores crypto tokens on the dimensions that matter for their asset class "
     "(DeFi protocols on fees/revenue/TVL, monetary assets on scarcity/adoption, "
     "memecoins on distribution/social, etc.), normalizes across peers, then applies "
@@ -61,6 +64,11 @@ INSTRUCTIONS = (
     "means the score is provisional. Scores are a research aid, NOT financial "
     "advice; always present the tier/flags as analysis, not a buy/sell call."
 )
+
+# Hints for clients and directories: everything reads public data except the watchlist edits.
+_RO = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
+_WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+_DEL = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
 
 mcp = FastMCP("dyor", instructions=INSTRUCTIONS, transport_security=_TRANSPORT_SECURITY)
 
@@ -148,12 +156,13 @@ def _trim_analysis(d: dict[str, Any], peer_limit: int = 8) -> dict[str, Any]:
     return d
 
 
-@mcp.tool()
+@mcp.tool(title="Grade a token (is it legit?)", annotations=_RO)
 @_counted
 def analyze_token(query: str, peer_mode: str = "class",
                   penalize_missing_core: bool | None = None,
                   apply_gates: bool = True) -> dict[str, Any]:
-    """Vet ONE crypto token. Resolve it by name ("Aave"), symbol ("UNI"), or
+    """Is this token legit? What are its red flags? Grade ONE crypto token A to D on
+    real fundamentals, compared with similar tokens. Resolve it by name ("Aave"), symbol ("UNI"), or
     contract address (any chain; it resolves the unified token cross-chain), then
     score it.
 
@@ -187,7 +196,7 @@ def analyze_token(query: str, peer_mode: str = "class",
     return _trim_analysis(analyze_to_dict(res))
 
 
-@mcp.tool()
+@mcp.tool(title="Find the right token", annotations=_RO)
 @_counted
 def resolve_token(query: str) -> dict[str, Any]:
     """Resolve a name/symbol/contract-address to a token's canonical identity
@@ -208,10 +217,10 @@ def resolve_token(query: str) -> dict[str, Any]:
     return resolved_to_dict(r)
 
 
-@mcp.tool()
+@mcp.tool(title="Compare tokens side by side", annotations=_RO)
 @_counted
 def compare_tokens(queries: list[str], peer_mode: str = "class", apply_gates: bool = True) -> dict[str, Any]:
-    """Analyze and compare several tokens at once. Pass a list of names/symbols/
+    """Which of these tokens is stronger, X or Y? Analyze and compare several tokens at once. Pass a list of names/symbols/
     addresses. Returns a compact ranked summary (token, class, score, tier,
     coverage, flags) for a quick like-for-like read. Use `analyze_token` for the
     full report on any one of them. apply_gates=false ranks without the hard
@@ -237,10 +246,10 @@ def compare_tokens(queries: list[str], peer_mode: str = "class", apply_gates: bo
     return {"compared": len(rows), "gates_applied": apply_gates, "ranked": rows}
 
 
-@mcp.tool()
+@mcp.tool(title="Write an analyst memo", annotations=_RO)
 @_counted
 def analyst_memo(query: str, peer_mode: str = "class") -> dict[str, Any]:
-    """Generate a reasoned analyst memo for a token: verdict, what drove the
+    """Should I trust this token, and why? Generate a reasoned analyst memo for a token: verdict, what drove the
     score, risks, the framework's "break your thesis" questions answered WITH the
     data, and a confidence caveat. Use this when you want a defensible write-up,
     not just a tier. Returns markdown text. (Research aid, not financial advice.)"""
@@ -249,7 +258,7 @@ def analyst_memo(query: str, peer_mode: str = "class") -> dict[str, Any]:
     return {"query": query, "memo": _memo(query, peer_mode=peer_mode)}
 
 
-@mcp.tool()
+@mcp.tool(title="Screen scored tokens", annotations=_RO)
 @_counted
 def screen_tokens(
     asset_class: str | None = None, min_tier: str | None = None,
@@ -257,7 +266,8 @@ def screen_tokens(
     min_real_yield: float | None = None, max_fdv_mcap: float | None = None,
     limit: int = 25, apply_gates: bool = True,
 ) -> dict[str, Any]:
-    """Screen the saved universe by criteria, e.g. asset_class="defi", min_tier="B",
+    """Which tokens pass a bar, e.g. "DeFi tokens graded B or better with no red flags"?
+    Screen the saved universe by criteria, e.g. asset_class="defi", min_tier="B",
     min_score=60 (scores are 0 to 100), min_real_yield=0.045 (4.5%), no_flags=true.
     Returns matching tokens ranked high to low. The universe is rebuilt weekly by
     the scheduled `dyor refresh`. apply_gates=false screens on scores without
@@ -279,10 +289,10 @@ def screen_tokens(
             "gates_applied": apply_gates}
 
 
-@mcp.tool()
+@mcp.tool(title="Check a portfolio", annotations=_RO)
 @_counted
 def score_portfolio(tokens: list[str], peer_mode: str = "class") -> dict[str, Any]:
-    """Score a portfolio of holdings (names/symbols/addresses). Returns tier
+    """How risky is my portfolio? Score a portfolio of holdings (names/symbols/addresses). Returns tier
     distribution, asset-class exposure, average score, gate-flagged holdings, and
     barbell-heuristic notes (is there a monetary anchor? over-diversified?)."""
     from dyor.access import FREE_PORTFOLIO_HOLDINGS, UPGRADE_URL
@@ -294,7 +304,7 @@ def score_portfolio(tokens: list[str], peer_mode: str = "class") -> dict[str, An
     return _sp(tokens[:10], peer_mode=peer_mode)  # each holding is a live analysis
 
 
-@mcp.tool()
+@mcp.tool(title="Build a barbell portfolio", annotations=_RO)
 @_counted
 def build_barbell(n_satellites: int = 5) -> dict[str, Any]:
     """Build the thesis' Barbell: a BTC monetary anchor + the top-N ungated,
@@ -310,7 +320,7 @@ def build_barbell(n_satellites: int = 5) -> dict[str, Any]:
     return out
 
 
-@mcp.tool()
+@mcp.tool(title="Do the grades predict returns?", annotations=_RO)
 @_counted
 def backtest() -> dict[str, Any]:
     """Does the tier predict forward returns? Computes per-tier average forward
@@ -327,7 +337,7 @@ def backtest() -> dict[str, Any]:
             "detail": "Per-tier returns and win rates come with the Watch plan."}
 
 
-@mcp.tool()
+@mcp.tool(title="Which sectors are moving", annotations=_RO)
 @_counted
 def narratives(by: str = "market_cap_change_24h", top: int = 20) -> dict[str, Any]:
     """Which crypto sectors/narratives are heating up. Ranks CoinGecko's 700+
@@ -339,7 +349,7 @@ def narratives(by: str = "market_cap_change_24h", top: int = 20) -> dict[str, An
     return {"by": by, "rows": fetch_narratives(by=by, top=top)}
 
 
-@mcp.tool()
+@mcp.tool(title="Asset classes and what they are judged on", annotations=_RO)
 @_counted
 def asset_classes() -> dict[str, Any]:
     """List DYOR's asset classes and what each is judged on, so you can explain
@@ -350,7 +360,7 @@ def asset_classes() -> dict[str, Any]:
     return {"classes": [class_to_dict(name) for name in LABELS if name != "general"]}
 
 
-@mcp.tool()
+@mcp.tool(title="How the grade works", annotations=_RO)
 @_counted
 def methodology() -> dict[str, Any]:
     """How DYOR scores: domain weights, tier thresholds, the hard disqualifier
@@ -395,7 +405,7 @@ def _board():
     return _stored_board()
 
 
-@mcp.tool()
+@mcp.tool(title="Show my watchlist", annotations=_RO)
 @_counted
 def get_watchlist() -> dict[str, Any]:
     """The account's watchlist: each token's score and tier (0 to 100), gate flags, the move
@@ -414,7 +424,7 @@ def get_watchlist() -> dict[str, Any]:
         return {"error": str(exc)}
 
 
-@mcp.tool()
+@mcp.tool(title="Watch a token", annotations=_WRITE)
 @_counted
 def watch_token(query: str) -> dict[str, Any]:
     """Add a token to the account's watchlist by CoinGecko id, symbol or name. On Watch and
@@ -434,7 +444,7 @@ def watch_token(query: str) -> dict[str, Any]:
         return {"error": str(exc)}
 
 
-@mcp.tool()
+@mcp.tool(title="Stop watching a token", annotations=_DEL)
 @_counted
 def unwatch_token(token: str) -> dict[str, Any]:
     """Remove a token (its CoinGecko id, as get_watchlist lists it) from the account's watchlist."""

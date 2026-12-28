@@ -59,6 +59,8 @@ def test_mcp_wrapper_keeps_tool_schemas_and_counts(on):
     assert len(tools) == 14
     props = tools["analyze_token"].inputSchema["properties"]
     assert set(props) == {"query", "peer_mode", "penalize_missing_core", "apply_gates"}
-    assert "Vet ONE crypto token" in tools["analyze_token"].description
+    assert "Grade ONE crypto token" in tools["analyze_token"].description
+    assert tools["analyze_token"].annotations.readOnlyHint is True
+    assert tools["unwatch_token"].annotations.destructiveHint is True
     mcp_server.asset_classes()
     assert ("mcp", "asset_classes") in {(i["kind"], i["name"]) for i in telemetry._drain()}

@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { SHIELD_PATH, KEYHOLE_PATH } from "@/components/Logo";
 import { serverApi } from "@/lib/api";
 import { tierLetter } from "@/lib/seo";
+import { RED_FLAG_TEXT, verdict } from "@/lib/verdict";
 
 export const alt = "DYOR token score card";
 export const size = { width: 1200, height: 630 };
@@ -25,10 +26,18 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const cls = a?.record?.class?.label ?? "";
   const domains = Object.entries(a?.score?.domain_scores ?? {}).filter(([, v]) => v !== null) as [string, number][];
   const weights = a?.record?.class?.weights ?? {};
+  // The plain-English line under the score: the verdict without its red-flag sentence,
+  // and the first red flag on its own line (or a clear "none found").
+  const v = a ? verdict(a) : null;
+  const gist = v ? v.replace(/\s*(Red flag:|\d+ red flags, including:|No hard red flags found\.|Red-flag rules are switched off).*$/, "") : "";
+  const flags = a?.score && a.score.gates_applied !== false ? a.score.flags : [];
+  const flagLine = !a?.score ? "" : flags.length
+    ? `Red flag${flags.length > 1 ? `s (${flags.length})` : ""}: ${RED_FLAG_TEXT[flags[0]] ?? flags[0].replace(/_/g, " ")}`
+    : "No hard red flags found";
 
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: 56,
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: 44,
                     background: "#050f19", color: "#e6eaf3", fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -39,14 +48,14 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           <div style={{ fontSize: 22, color: "#7e96b8" }}>{cls}</div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: 44 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: 22 }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.05 }}>{name}</div>
+            <div style={{ fontSize: 58, fontWeight: 700, lineHeight: 1.05 }}>{name}</div>
             <div style={{ fontSize: 30, color: "#7e96b8", marginTop: 6 }}>{symbol}</div>
           </div>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 24 }}>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-              <div style={{ fontSize: 96, fontWeight: 700, lineHeight: 1 }}>{score === null ? "n/a" : String(score)}</div>
+              <div style={{ fontSize: 84, fontWeight: 700, lineHeight: 1 }}>{score === null ? "n/a" : String(score)}</div>
               <div style={{ fontSize: 24, color: "#7e96b8" }}>/ 100</div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "14px 22px", borderRadius: 16,
@@ -57,9 +66,12 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 40 }}>
+        {gist ? <div style={{ display: "flex", fontSize: 26, lineHeight: 1.3, marginTop: 20, color: "#e6eaf3" }}>{gist}</div> : null}
+        {flagLine ? <div style={{ display: "flex", fontSize: 24, marginTop: 10, color: flags.length ? "#fbbf24" : "#34d399" }}>{flagLine}</div> : null}
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 16 }}>
           {domains.map(([d, v]) => (
-            <div key={d} style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 22 }}>
+            <div key={d} style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 20 }}>
               <div style={{ width: 190, color: "#7e96b8" }}>{LABEL[d] ?? d}</div>
               <div style={{ flex: 1, height: 14, borderRadius: 7, background: "#24384f", display: "flex" }}>
                 <div style={{ width: `${Math.max(0, Math.min(100, v))}%`, height: "100%", borderRadius: 7, background: "#c9a31d" }} />
@@ -70,7 +82,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           ))}
         </div>
 
-        <div style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", fontSize: 20, color: "#7e96b8" }}>
+        <div style={{ marginTop: "auto", paddingTop: 12, display: "flex", justifyContent: "space-between", fontSize: 18, color: "#7e96b8" }}>
           <div>Scores 0 to 100 vs same-class peers. Open data. Research aid, not advice.</div>
           <div>dyor.cryptoopsec.com</div>
         </div>

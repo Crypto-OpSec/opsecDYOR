@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { serverApi } from "@/lib/api";
-import { SITE, abs, breadcrumbJsonLd, jsonLd, snippet, tierLetter } from "@/lib/seo";
+import { SITE, abs, breadcrumbJsonLd, faqJsonLd, jsonLd, snippet, tierLetter } from "@/lib/seo";
+import { tokenFaq, verdict } from "@/lib/verdict";
 import GatedTokenReport from "@/components/GatedTokenReport";
 import TokenLink from "@/components/TokenLink";
 import DeepData from "@/components/DeepData";
+import { TELEGRAM_BOT_URL } from "@/lib/tiers";
 
 // Permanent, server-rendered page per token on the board: the full report in
 // HTML (a crawler sees the ledger), regenerated hourly, with its own title,
@@ -29,8 +31,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   const r = a.resolved;
   const s = a.score;
-  const title = `${r.name} (${r.symbol}) score ${s.final_score}/100, tier ${s.tier} | ${SITE.fullName}`;
-  const description = snippet(a.summary ?? `${r.name} scored ${s.final_score}/100 (tier ${tierLetter(s.tier)}) by DYOR on fundamentals, tokenomics, on-chain usage, social and developer activity.`);
+  // Titled the way people search ("is X legit"), described with the plain-English verdict.
+  const title = `Is ${r.name} (${r.symbol}) legit? Grade ${tierLetter(s.tier)}, ${s.final_score}/100 | ${SITE.fullName}`;
+  const v = verdict(a);
+  const description = snippet(v ? `${r.name}: ${v} Every figure and source shown, compared with similar tokens.` : a.summary ?? `${r.name} scored ${s.final_score}/100 (tier ${tierLetter(s.tier)}) by DYOR on fundamentals, tokenomics, on-chain usage, social and developer activity.`);
   const path = `/token/${encodeURIComponent(id)}`;
   return {
     title: { absolute: title },
@@ -54,6 +58,8 @@ export default async function TokenPage({ params }: Props) {
   const cls = a.record.class;
   const path = `/token/${encodeURIComponent(id)}`;
   const peers = (a.peers ?? []).filter((p) => p.token !== id).slice(0, 8);
+  const faq = tokenFaq(a);
+  const embed = `<a href="${abs(path)}"><img src="${abs(`/badge/${id}.svg`)}" alt="DYOR grade for ${r.name}" height="20"></a>`;
   const webPage = {
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -73,6 +79,7 @@ export default async function TokenPage({ params }: Props) {
         { name: "Home", path: "/" }, { name: "Tokens", path: "/tokens" }, { name: `${r.name} (${r.symbol})`, path },
       ])) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage) }} />
+      {faq.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqJsonLd(faq)) }} />}
 
       <nav aria-label="Breadcrumb" className="text-xs text-muted">
         <ol className="flex flex-wrap items-center gap-1">
@@ -95,6 +102,20 @@ export default async function TokenPage({ params }: Props) {
         </section>
       )}
 
+      {faq.length > 0 && (
+        <section className="card">
+          <h2 className="font-semibold text-white">Questions about {r.name}</h2>
+          <div className="mt-3 divide-y divide-edge">
+            {faq.map((x) => (
+              <div key={x.q} className="py-3 first:pt-0 last:pb-0">
+                <h3 className="text-sm font-semibold text-white">{x.q}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted">{x.a}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="card">
         <h2 className="font-semibold text-white">About this page</h2>
         <p className="mt-2 text-sm text-muted">
@@ -107,6 +128,21 @@ export default async function TokenPage({ params }: Props) {
           <Link href={`/analyze?q=${encodeURIComponent(id)}`} className="text-brand hover:text-brand2">run a live analysis</Link>.
           Research aid, not financial advice.
         </p>
+        <p className="mt-2 text-sm text-muted">
+          Check grades without leaving Telegram: send <code className="text-sky-300">/score {r.symbol?.toLowerCase() || id}</code> to{" "}
+          <a href={TELEGRAM_BOT_URL} target="_blank" rel="noopener noreferrer" className="text-brand hover:text-brand2">our bot</a>, or{" "}
+          <a href={`${TELEGRAM_BOT_URL}?startgroup=true`} target="_blank" rel="noopener noreferrer" className="text-brand hover:text-brand2"
+            data-track="cta" data-track-subject="tg-group">add it to your group</a> so anyone there can.
+        </p>
+        <details className="mt-3 text-sm text-muted">
+          <summary className="cursor-pointer text-white">Embed this grade on your site</summary>
+          <p className="mt-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/badge/${id}.svg`} alt={`DYOR grade for ${r.name}`} height={20} className="inline-block" />
+          </p>
+          <p className="mt-2">Paste this HTML. The badge updates with the grade and links back to this page.</p>
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-edge bg-panel2 p-3 text-xs text-sky-300">{embed}</pre>
+        </details>
         {peers.length > 0 && (
           <div className="mt-3 text-sm text-muted">
             Other {cls?.label ?? "same-class"} tokens on the board:{" "}

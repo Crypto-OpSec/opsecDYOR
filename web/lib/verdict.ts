@@ -88,3 +88,57 @@ export function freshness(a: Analysis): { label: string; detail: string[]; warn:
   if (stale.length) return { label: `${when}. Some figures from an earlier run`, detail, warn: false };
   return { label: `${when}. All sources responded`, detail, warn: false };
 }
+
+const WEIGHT_WORD = (w: number) => `${Math.round(w * 100)}%`;
+
+/**
+ * The questions people search about a token ("is X legit?", "X red flags"), answered from
+ * this token's own grade, so every page carries unique text. Visible on the page and in
+ * FAQ structured data. Framed as research, never as a buy or sell call.
+ */
+export function tokenFaq(a: Analysis): { q: string; a: string }[] {
+  const s = a.score;
+  const r = a.resolved;
+  if (!s || !r || s.final_score == null) return [];
+  const name = r.name;
+  const letter = s.tier.trim().charAt(0).toUpperCase();
+  const v = verdict(a) ?? "";
+  const cls = a.record?.class;
+  const flags = s.gates_applied === false ? [] : s.flags.map((f) => RED_FLAG_TEXT[f] ?? f.replace(/_/g, " "));
+  const notes = s.advisories.filter((x) => !isDataAdvisory(x));
+  const out: { q: string; a: string }[] = [];
+
+  out.push({
+    q: `Is ${name} (${r.symbol}) legit?`,
+    a: `DYOR grades ${name} ${letter}, ${s.final_score} out of 100, on its fundamentals compared with ${a.peer_count ?? "other"} similar tokens. ${v} `
+      + `A grade measures fundamentals and red flags from public data; it is not a price prediction or a guarantee, and not financial advice.`,
+  });
+
+  out.push({
+    q: `What are the red flags for ${name}?`,
+    a: flags.length
+      ? `DYOR found ${flags.length === 1 ? "one hard red flag" : `${flags.length} hard red flags`}: ${flags.join("; ")}. Each one caps the grade.`
+        + (notes.length ? ` It also notes: ${notes.slice(0, 2).join("; ")}.` : "")
+      : `No hard red flags were found: DYOR checks for honeypot contracts, mintable or freezable supply, unverified contracts, `
+        + `missing audits, an anonymous team, a large share of supply still to unlock, and abandoned development.`
+        + (notes.length ? ` It does note: ${notes.slice(0, 2).join("; ")}.` : ""),
+  });
+
+  if (cls?.label) {
+    const w = Object.entries(cls.weights ?? {}).filter(([, x]) => (x as number) > 0) as [string, number][];
+    const DOMAIN: Record<string, string> = { fundamental: "revenue and fees", tokenomics: "token supply", onchain: "on-chain usage", social: "community attention", dev: "developer activity" };
+    out.push({
+      q: `How is ${name} scored?`,
+      a: `${name} is scored as a ${cls.label}, so it is judged on ${w.map(([d, x]) => `${DOMAIN[d] ?? d} (${WEIGHT_WORD(x)})`).join(", ")}. `
+        + `Each figure is ranked against the same reference set of ${cls.label} tokens, then hard red flags can cap the result. `
+        + `Every number, its source and its weight are shown on this page.`,
+    });
+  }
+
+  out.push({
+    q: `How often is ${name}'s grade updated?`,
+    a: `This page is rebuilt from DYOR's weekly board run${a.source?.collected_at ? `, last on ${a.source.collected_at.slice(0, 10)}` : ""}. `
+      + `A live check with today's numbers is one click away, and anyone can watch ${name} to get an alert when its grade or red flags change.`,
+  });
+  return out;
+}
