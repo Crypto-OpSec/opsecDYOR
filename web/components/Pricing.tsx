@@ -156,7 +156,7 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
 
       <p className="mt-3 text-xs text-muted">
         Pay by card (renews automatically, cancel any time) or with USDC or USDT on Base, Arbitrum, Ethereum or Solana (a fixed
-        period, no renewal). Checkout is on your CryptoOpsec account; signing in is a wallet signature, no email needed.
+        period, no renewal). Checkout is on your CryptoOpsec account: sign in with an email link, Telegram or a wallet, no password.
       </p>
     </section>
   );

@@ -43,8 +43,8 @@ export default function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="section-title">Your account</h2>
         <p>
-          Signing in uses your wallet; there is no password or email. The account keeps the wallet addresses you link,
-          your handle, signed-in sessions (with a hashed IP address, browser family and country), your watchlist and
+          You sign in with an email link, Telegram or a wallet; there is no password. The account keeps the ways you sign
+          in (wallet addresses, an email address used only for sign-in links, a Telegram account id), your handle, signed-in sessions (with a hashed IP address, browser family and country), your watchlist and
           alert channels, any waitlist request and the contact you gave with it, and payment records. Card payments are
           handled by Stripe, and we never see the card number; for stablecoin payments we keep the transaction hash and
           paying address. You can export or delete the account from the{" "}
