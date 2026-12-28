@@ -38,7 +38,7 @@ export default function WatchButton({ id, className = "" }: { id: string; classN
     setBusy(false);
     if ("error" in r) { setMsg(r.error); return; }
     setList((l) => (l ? { ...l, tokens: r.tokens } : l));
-    if (!watching) setMsg(list?.alerts ? "Watching. Choose where alerts go on your account page." : "Watching. Alerts for watched tokens come with Pro.");
+    if (!watching) setMsg(list?.alerts ? "Watching. Choose where alerts go on your account page." : "Watching. Alerts for watched tokens come with the Watch plan.");
   }
 
   return (

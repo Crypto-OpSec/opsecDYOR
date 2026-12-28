@@ -561,7 +561,7 @@ def portfolio_endpoint(request: Request, tokens: str = Query(..., description="c
         raise HTTPException(422, f"at most 10 holdings per request (got {len(qs)})")
     if len(qs) > FREE_PORTFOLIO_HOLDINGS and not _full(request):
         raise HTTPException(403, f"The free plan scores up to {FREE_PORTFOLIO_HOLDINGS} holdings at a time; "
-                                 f"Pro scores up to 10. Plans: {UPGRADE_URL}")
+                                 f"Watch scores up to 10. Plans: {UPGRADE_URL}")
     return score_portfolio(qs, peer_mode=peer_mode)
 
 

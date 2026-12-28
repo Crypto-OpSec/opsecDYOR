@@ -41,7 +41,7 @@ export default function ToolsPage() {
 function FreeNote() {
   const { paid, loading } = usePaid();
   if (loading || paid) return null;
-  return <div className="mt-3"><Upgrade>The free plan gets a sample: up to 3 holdings in the portfolio scorer, 2 Barbell satellites, and the backtest summary. Pro opens all of it.</Upgrade></div>;
+  return <div className="mt-3"><Upgrade>The free plan gets a sample: up to 3 holdings in the portfolio scorer, 2 Barbell satellites, and the backtest summary. The Watch plan opens all of it.</Upgrade></div>;
 }
 
 function PortfolioTool() {
@@ -167,7 +167,7 @@ function BacktestTool() {
       {res && (
         <div className="space-y-2">
           <div className="text-xs text-muted">{res.samples} samples, {res.tokens ?? 0} tokens</div>
-          {res.locked && <Upgrade>Per-tier average returns and win rates{res.tiers?.length ? ` for tiers ${res.tiers.join(", ")}` : ""} come with Pro.</Upgrade>}
+          {res.locked && <Upgrade>Per-tier average returns and win rates{res.tiers?.length ? ` for tiers ${res.tiers.join(", ")}` : ""} come with the Watch plan.</Upgrade>}
           {res.by_tier && Object.keys(res.by_tier).length > 0 ? (
             <table className="w-full max-w-md text-sm">
               <thead className="text-left text-xs uppercase text-muted"><tr className="border-b border-edge"><th className="p-2">Tier</th><th className="p-2">n</th><th className="p-2">Avg return</th><th className="p-2">Win rate</th></tr></thead>

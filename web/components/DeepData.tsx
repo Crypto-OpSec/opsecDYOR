@@ -45,7 +45,7 @@ export default function DeepData({ id }: { id: string }) {
           <div className="absolute inset-0 flex items-center justify-center p-4">
             <div className="max-w-sm rounded-lg border border-edge bg-bg/95 p-5 text-center">
               <Lock className="mx-auto h-5 w-5 text-brand" aria-hidden />
-              <p className="mt-2 font-semibold text-white">Deeper data comes with Pro</p>
+              <p className="mt-2 font-semibold text-white">Deeper data comes with the Watch plan</p>
               <p className="mt-1 text-sm text-muted">Score history, the 12-month unlock calendar, and developer and social figures over time, for every token.</p>
               <Link href="/pricing" className="btn mt-3 inline-flex">See plans</Link>
             </div>

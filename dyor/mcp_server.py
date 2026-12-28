@@ -290,7 +290,7 @@ def score_portfolio(tokens: list[str], peer_mode: str = "class") -> dict[str, An
 
     if len(tokens) > FREE_PORTFOLIO_HOLDINGS and not _full():
         return {"error": f"The free plan scores up to {FREE_PORTFOLIO_HOLDINGS} holdings at a time; "
-                         f"Pro scores up to 10. Plans: {UPGRADE_URL}"}
+                         f"Watch scores up to 10. Plans: {UPGRADE_URL}"}
     return _sp(tokens[:10], peer_mode=peer_mode)  # each holding is a live analysis
 
 
@@ -324,7 +324,7 @@ def backtest() -> dict[str, Any]:
         return out
     return {"samples": out.get("samples", 0), "tokens": out.get("tokens"), "note": out.get("note", ""),
             "locked": True, "upgrade": UPGRADE_URL,
-            "detail": "Per-tier returns and win rates come with the Pro plan."}
+            "detail": "Per-tier returns and win rates come with the Watch plan."}
 
 
 @mcp.tool()
@@ -417,7 +417,7 @@ def get_watchlist() -> dict[str, Any]:
 @mcp.tool()
 @_counted
 def watch_token(query: str) -> dict[str, Any]:
-    """Add a token to the account's watchlist by CoinGecko id, symbol or name. On Pro and
+    """Add a token to the account's watchlist by CoinGecko id, symbol or name. On Watch and
     above the account gets alerts for it: tier changes, new gate flags, sharp score moves,
     and unlocks in the next 7 days."""
     from dyor import watchlist as wl

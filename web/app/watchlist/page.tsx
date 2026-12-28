@@ -59,7 +59,7 @@ export default function WatchlistPage() {
     return (
       <div className="max-w-xl space-y-3">
         <h1 className="text-2xl font-semibold text-white sm:text-3xl">Watchlist</h1>
-        <p className="text-muted">Keep the tokens you follow in one place: score, tier, the move since last week, gate flags and the unlocks coming up. On Pro, DYOR also sends you an alert on Telegram or a webhook when any of them changes.</p>
+        <p className="text-muted">Keep the tokens you follow in one place: score, tier, the move since last week, gate flags and the unlocks coming up. On the Watch plan, DYOR also sends you an alert on Telegram or a webhook when any of them changes.</p>
         <a href={loginUrl(typeof window === "undefined" ? "/watchlist" : window.location.href)} className="btn inline-flex">Sign in with your wallet</a>
       </div>
     );
@@ -76,7 +76,7 @@ export default function WatchlistPage() {
         </div>
         {list && (
           <a href={list.alerts ? alertsUrl : "/pricing"} className="inline-flex items-center gap-1.5 text-sm text-brand hover:text-brand2">
-            <Bell className="h-4 w-4" aria-hidden /> {list.alerts ? "Alert channels" : "Alerts come with Pro"}
+            <Bell className="h-4 w-4" aria-hidden /> {list.alerts ? "Alert channels" : "Alerts come with the Watch plan"}
           </a>
         )}
       </div>

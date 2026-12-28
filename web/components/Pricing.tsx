@@ -39,7 +39,7 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
     if (current === id) {
       return <a href={`${ACCOUNTS_URL}/account#billing`} className="btn-ghost w-full !border-emerald-500/40 !text-emerald-300">Manage your plan</a>;
     }
-    const label = id === "enterprise" ? "Talk to us" : current ? `Switch to ${id === "pro" ? "Pro" : "Business"}` : `Get ${id === "pro" ? "Pro" : "Business"}`;
+    const label = id === "enterprise" ? "Talk to us" : current ? `Switch to ${id === "pro" ? "Watch" : "Team"}` : `Get ${id === "pro" ? "Watch" : "Team"}`;
     return (
       <button type="button" onClick={() => go(id)} disabled={loading} className={id === "enterprise" ? "btn-ghost w-full" : "btn w-full"}>
         {label}
@@ -87,10 +87,10 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
         <div className="flex gap-3">
           <Send className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden />
           <div>
-            <div className="font-semibold text-white">Alerts in Telegram, from Pro</div>
+            <div className="font-semibold text-white">Alerts in Telegram, from the Watch plan</div>
             <p className="mt-1 text-sm text-muted">
               Watch a token and get a message when it changes tier, picks up a gate flag, moves sharply in score, or has a large
-              unlock in the next 7 days. Checked daily. Manage the list from the chat with /watch and /list; Business sends
+              unlock in the next 7 days. Checked daily. Manage the list from the chat with /watch and /list; Team sends
               alerts to your team&apos;s group.
             </p>
           </div>

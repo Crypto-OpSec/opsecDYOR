@@ -122,7 +122,7 @@ export default function Home() {
             <p className="mt-1 text-sm text-muted">Every grade, red flag and token page. No account.</p>
           </div>
           <div className="card border-brand/40">
-            <div className="flex items-center gap-2 font-semibold text-white"><Eye className="h-4 w-4 text-brand" aria-hidden />Pro, $7.99 a month</div>
+            <div className="flex items-center gap-2 font-semibold text-white"><Eye className="h-4 w-4 text-brand" aria-hidden />Watch, $7.99 a month</div>
             <p className="mt-1 text-sm text-muted">Telegram alerts when a token you watch changes grade, trips a red flag or has a big unlock coming.</p>
           </div>
           <div className="card">

@@ -1,7 +1,7 @@
 // The plans, one place for the home page table and the pricing page. Prices and
 // limits mirror the accounts service (opsecAccounts src/plans.ts), which sells and
 // enforces them; keep the two in step.
-/** The alerts bot: /score works for anyone; alerts need Pro. */
+/** The alerts bot: /score works for anyone; alerts need Watch. */
 export const TELEGRAM_BOT_URL = "https://t.me/CryptoOpSec_Alerts_bot";
 
 export type TierId = "free" | "pro" | "business" | "enterprise";
@@ -15,8 +15,8 @@ export type Tier = {
 
 export const TIERS: Tier[] = [
   { id: "free", name: "Free", tagline: "The research, open to everyone", audience: "Anyone doing their own research", paid: false, cents: { month: 0, year: 0 } },
-  { id: "pro", name: "Pro", tagline: "Telegram alerts, keys, agents, tools", audience: "Analysts and agent builders", paid: true, cents: { month: 799, year: 7990 } },
-  { id: "business", name: "Business", tagline: "Pro for a team, alerts in your group chat", audience: "Funds, research desks, trading teams", paid: true, cents: { month: 3999, year: 39990 } },
+  { id: "pro", name: "Watch", tagline: "Telegram alerts, keys, agents, tools", audience: "Analysts and agent builders", paid: true, cents: { month: 799, year: 7990 } },
+  { id: "business", name: "Team", tagline: "Everything in Watch for a team, alerts in your group chat", audience: "Funds, research desks, trading teams", paid: true, cents: { month: 3999, year: 39990 } },
   { id: "enterprise", name: "Enterprise", tagline: "Your quota, your terms", audience: "Platforms and data buyers", paid: true, cents: null },
 ];
 
@@ -57,7 +57,7 @@ export const ROWS: Row[] = [
     values: { free: "Shares the 25 a day", pro: "Keyed, shares the API quota", business: "Keyed, shares the API quota", enterprise: "Custom" } },
   { label: "Deeper data", hint: "Score history, the 12-month unlock calendar, developer and social figures over time",
     values: { free: "Locked preview", pro: true, business: true, enterprise: true } },
-  { label: "Seats", hint: "Business: each extra seat is $5.99 a month ($59.90 a year) and adds one API key",
+  { label: "Seats", hint: "Team: each extra seat is $5.99 a month ($59.90 a year) and adds one API key",
     values: { free: "1", pro: "1", business: "5, then $5.99 a seat", enterprise: "Custom" } },
   { label: "Support", values: { free: "Public channels", pro: "Priority", business: "Priority", enterprise: "Dedicated" } },
 ];
