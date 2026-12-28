@@ -1,0 +1,12 @@
+{
+  "specVersion": "0.9",
+  "entries": [
+    {
+      "identifier": "urn:air:cryptoopsec.com:dyor:mcp",
+      "type": "application/mcp-server-card+json",
+      "url": "https://dyor.cryptoopsec.com/mcp/server-card",
+      "displayName": "DYOR: crypto token grades",
+      "description": "Grade any crypto token A to D on fundamentals and market evidence, with red flags. Is it legit?"
+    }
+  ]
+}

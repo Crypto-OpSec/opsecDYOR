@@ -1,6 +1,6 @@
 ---
 name: dyor-token-check
-description: Check whether a crypto token is legit before trusting it. Use when the user asks if a token is safe, a scam or worth a look, what its red flags are, how two tokens compare, or how risky a set of holdings is. Uses the DYOR MCP server (https://dyor.cryptoopsec.com/mcp) to grade tokens A to D on fundamentals with red flags called out.
+description: Check whether a crypto token is legit before trusting it. Use when the user asks if a token is safe, a scam or worth a look, what its red flags are, how two tokens compare, or how risky a set of holdings is. Uses the DYOR MCP server (https://dyor.cryptoopsec.com/mcp) to grade tokens A to D on fundamentals and market evidence, with red flags called out.
 ---
 
 # Checking a crypto token with DYOR

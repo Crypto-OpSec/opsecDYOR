@@ -463,6 +463,41 @@ def unwatch_token(token: str) -> dict[str, Any]:
         return {"error": str(exc)}
 
 
+# ---- discovery: MCP Server Card (SEP-2127, experimental) ------------------------
+# Served at <streamable-http-url>/server-card, the path the extension reserves.
+# Directories that read an AI Catalog (web/public/.well-known/ai-catalog.json)
+# follow its link here. Kept in step with server.json (the registry entry).
+
+SERVER_CARD = {
+    "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+    "name": "com.cryptoopsec/dyor",
+    "title": "DYOR: crypto token grades",
+    "version": "1.1.0",
+    "description": "Grade any crypto token A to D on fundamentals and market evidence, with red flags. Is it legit?",
+    "websiteUrl": "https://dyor.cryptoopsec.com/api-mcp",
+    "remotes": [{"type": "streamable-http", "url": "https://dyor.cryptoopsec.com/mcp"}],
+}
+
+
+@mcp.custom_route("/mcp/server-card", methods=["GET", "OPTIONS"])
+async def server_card(request):  # noqa: ANN001 - Starlette request
+    from starlette.responses import JSONResponse, Response
+
+    headers = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET",
+        "Access-Control-Allow-Headers": "Content-Type, If-None-Match",
+        "Access-Control-Expose-Headers": "ETag",
+        "Cache-Control": "public, max-age=3600",
+        "ETag": f'"{SERVER_CARD["version"]}"',
+    }
+    if request.method == "OPTIONS":
+        return Response(status_code=204, headers=headers)
+    if request.headers.get("if-none-match") == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
+    return JSONResponse(SERVER_CARD, headers=headers, media_type="application/mcp-server-card+json")
+
+
 def main() -> None:
     """Console entry point. Default stdio; --transport sse|streamable-http for HTTP."""
     argv = sys.argv[1:]

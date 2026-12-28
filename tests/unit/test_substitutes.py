@@ -99,3 +99,14 @@ def test_dev_activity_working_from_commits():
         "dev_commits": {"commits": 180, "days": 90, "per_day": 2.0, "accounts": {"aave": 180}}})
     assert formula == "{dev_commits} ÷ {dev_days}"
     assert inputs[0]["value"] == 180 and "aave" in inputs[0]["label"]
+
+
+def test_server_card_matches_registry_entry():
+    import json
+    from pathlib import Path
+
+    from dyor.mcp_server import SERVER_CARD
+    reg = json.loads((Path(__file__).parents[2] / "server.json").read_text())
+    for k in ("name", "version", "description", "remotes", "title"):
+        assert SERVER_CARD[k] == reg[k]
+    assert len(SERVER_CARD["description"]) <= 100
