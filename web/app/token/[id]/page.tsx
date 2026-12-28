@@ -59,6 +59,7 @@ export default async function TokenPage({ params }: Props) {
   const path = `/token/${encodeURIComponent(id)}`;
   const peers = (a.peers ?? []).filter((p) => p.token !== id).slice(0, 8);
   const faq = tokenFaq(a);
+  const card = `<iframe src="${abs(`/embed/${id}`)}" width="340" height="170" style="border:0" title="DYOR grade for ${r.name}" loading="lazy"></iframe>`;
   const embed = `<a href="${abs(path)}"><img src="${abs(`/badge/${id}.svg`)}" alt="DYOR grade for ${r.name}" height="20"></a>`;
   const webPage = {
     "@context": "https://schema.org",
@@ -142,6 +143,9 @@ export default async function TokenPage({ params }: Props) {
           </p>
           <p className="mt-2">Paste this HTML. The badge updates with the grade and links back to this page.</p>
           <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-edge bg-panel2 p-3 text-xs text-sky-300">{embed}</pre>
+          <p className="mt-3">Or a grade card with the verdict (add <code className="text-sky-300">?theme=light</code> for light pages):</p>
+          <iframe src={`/embed/${id}`} width={340} height={170} style={{ border: 0 }} title={`DYOR grade card for ${r.name}`} loading="lazy" className="mt-2 max-w-full" />
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-edge bg-panel2 p-3 text-xs text-sky-300">{card}</pre>
         </details>
         {peers.length > 0 && (
           <div className="mt-3 text-sm text-muted">

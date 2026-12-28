@@ -21,6 +21,10 @@ set -uo pipefail
 
 DYOR_DIR=/root/DYOR
 TOP_N="${TOP_N:-60}"
+# Plus CoinGecko's top coins by market cap (2026-12-28): the tokens people search
+# for get a stored page that serves instantly and can be indexed. ~400 more
+# tokens; keyless CoinGecko (12/min) makes the run about 75-90 minutes.
+TOP_MC="${TOP_MC:-400}"
 LOG=/var/log/dyor-refresh.log
 # The SAME file the API's build job flocks (dyor.config.collect_lock_path), so a
 # cron refresh and an admin-triggered build can never collect concurrently.
@@ -30,14 +34,14 @@ cd "$DYOR_DIR" || { echo "$(date -Is) FATAL: $DYOR_DIR missing" >>"$LOG"; exit 1
 mkdir -p "$(dirname "$LOCK")"
 exec >>"$LOG" 2>&1
 
-echo "=== $(date -Is) refresh start (top-n=$TOP_N) ==="
+echo "=== $(date -Is) refresh start (top-n=$TOP_N top-mc=$TOP_MC) ==="
 start=$(date +%s)
 
 # -n: if a previous run is still going, skip rather than queue two collectors
 # fighting over the DuckDB write lock.
 # -E 75: distinct exit code when the lock is busy, so "already running" is not
 # confused with the CLI's own rc=1 (empty collect) in the log.
-flock -n -E 75 "$LOCK" "$DYOR_DIR/.venv/bin/dyor" refresh --top-n "$TOP_N"
+flock -n -E 75 "$LOCK" "$DYOR_DIR/.venv/bin/dyor" refresh --top-n "$TOP_N" --top-mc "$TOP_MC"
 rc=$?
 elapsed=$(( $(date +%s) - start ))
 

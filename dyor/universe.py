@@ -411,6 +411,40 @@ def _parents_or_empty(dl) -> list[dict[str, Any]]:
         return []
 
 
+# A wrapped, bridged or staked copy is the same asset as the coin it tracks: it
+# would only duplicate that coin's page with borrowed numbers.
+_DERIVATIVE_WORDS = ("wrapped", "bridged", "staked", "binance-peg", "tokenized", "xstock",
+                     "superstate", "ondo us dollar", "backed ")
+
+
+def is_derivative(row: dict[str, Any]) -> bool:
+    name = f" {(row.get('name') or '').lower()} {(row.get('id') or '').lower()} "
+    return any(w in name for w in _DERIVATIVE_WORDS)
+
+
+def market_cap_targets(rows: Iterable[dict[str, Any]], protocols: Iterable[dict[str, Any]], *,
+                       platforms: dict[str, dict[str, str]] | None = None,
+                       chains: dict[str, dict[str, Any]] | None = None,
+                       exclude: Iterable[str] = ()) -> list[Target]:
+    """Targets for CoinGecko's top coins by market cap (pure), minus derivatives
+    and anything in `exclude`. Each is matched to its DefiLlama row the same way
+    as a basket token."""
+    plat_map = platforms or {}
+    chains = chains or {}
+    index = defillama_index(protocols)
+    have = set(exclude)
+    out: list[Target] = []
+    for r in rows:
+        gid = r.get("id")
+        if not gid or gid in have or is_derivative(r):
+            continue
+        have.add(gid)
+        row, how = match_defillama(gid, plat_map.get(gid), index)
+        out.append(make_target(gid, dl_info=row, platforms=plat_map.get(gid),
+                               chain=chains.get(gid), dl_match=how))
+    return out
+
+
 def fetch_universe(
     config: dict | None = None,
     *,
@@ -418,6 +452,7 @@ def fetch_universe(
     category: str | None = None,
     use_cache: bool = True,
     include_baskets: bool = False,
+    top_mc: int = 0,
 ) -> list[Target]:
     """Build a live universe: DefiLlama protocols + chains + CoinGecko coin list.
 
@@ -435,4 +470,12 @@ def fetch_universe(
         have = {t.gecko_id for t in targets}
         targets += [t for t in basket_targets(protocols, platforms=platforms, chains=chains)
                     if t.gecko_id not in have]
+    if top_mc and not category:
+        # The tokens people search for are the big ones by market cap, whatever
+        # their TVL: they get a stored, instantly served and indexable page.
+        from dyor.ingestion.coingecko import CoinGeckoClient
+        with CoinGeckoClient(cfg, use_cache=use_cache) as cg:
+            rows = cg.top_by_market_cap(top_mc)
+        targets += market_cap_targets(rows, protocols, platforms=platforms, chains=chains,
+                                      exclude={t.gecko_id for t in targets})
     return targets

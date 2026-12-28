@@ -161,10 +161,11 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     prev_results = score_universe(prev_records)  # last run (may be empty)
 
     targets = None
-    if args.top_n or args.category:
+    if args.top_n or args.category or getattr(args, "top_mc", 0):
         from dyor.universe import fetch_universe
         targets = fetch_universe(top_n=args.top_n or 50, category=args.category,
-                                 include_baskets=not args.no_baskets)
+                                 include_baskets=not args.no_baskets,
+                                 top_mc=getattr(args, "top_mc", 0) or 0)
 
     with Collector() as collector:
         _note_disabled_feeds(collector)
@@ -475,6 +476,8 @@ def main(argv: list[str] | None = None) -> int:
 
     refresh = sub.add_parser("refresh", help="collect + persist + alert vs the previous run (for cron)")
     refresh.add_argument("--top-n", type=int, help="build a top-N universe instead of the curated set")
+    refresh.add_argument("--top-mc", type=int, default=0,
+                         help="also add CoinGecko's top-N coins by market cap (wrapped/staked copies skipped)")
     refresh.add_argument("--category", help="restrict the built universe to one category")
     refresh.add_argument("--no-narratives", action="store_true", help="skip the narrative-rotation alert pass")
     refresh.add_argument("--force", action="store_true",

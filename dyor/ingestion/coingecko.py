@@ -120,6 +120,22 @@ class CoinGeckoClient(BaseClient):
             out.extend(page or [])
         return out
 
+    def top_by_market_cap(self, n: int, vs_currency: str = "usd") -> list[dict[str, Any]]:
+        """The top `n` coins by market cap ({id, symbol, name, market_cap ...}),
+        one request per 250. Used to widen the weekly board beyond the TVL slice."""
+        out: list[dict[str, Any]] = []
+        page = 1
+        while len(out) < n:
+            rows = self.get_json(f"{self.base_url}/coins/markets", params={
+                "vs_currency": vs_currency, "order": "market_cap_desc",
+                "per_page": _MARKETS_PAGE, "page": page,
+            }) or []
+            out.extend(r for r in rows if isinstance(r, dict) and r.get("id"))
+            if len(rows) < _MARKETS_PAGE:
+                break
+            page += 1
+        return out[:n]
+
     # -- social (keyless) ----------------------------------------------------
     def coin_sentiment(self, coin_id: str) -> float | None:
         """CoinGecko up-vote sentiment for a coin, as a percent (0–100) or None.

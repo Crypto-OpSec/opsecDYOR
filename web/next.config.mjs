@@ -15,7 +15,14 @@ const nextConfig = {
   poweredByHeader: false,            // no "X-Powered-By: Next.js"
   compress: true,
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    // /embed/<id> is the one route other sites may frame (it sets its own
+    // frame-ancestors CSP); everything else stays SAMEORIGIN.
+    const NO_FRAME = SECURITY_HEADERS;
+    const FRAMEABLE = SECURITY_HEADERS.filter((h) => h.key !== "X-Frame-Options");
+    return [
+      { source: "/((?!embed/).*)", headers: NO_FRAME },
+      { source: "/embed/:id", headers: FRAMEABLE },
+    ];
   },
 };
 export default nextConfig;
