@@ -27,7 +27,7 @@ const FEEDS: Record<string, string> = {
 };
 
 const when = (iso: string | null) =>
-  iso ? new Date(iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`).toUTCString().replace(":00 GMT", " UTC") : "unknown";
+  iso ? new Date(iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`).toUTCString().replace(/:\d\d GMT$/, " UTC") : "unknown";
 
 function share(f: FeedCounts) {
   const used = f.ok + f.stale + f.error;
