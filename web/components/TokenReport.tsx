@@ -260,6 +260,12 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
                 {s.tier_stability != null ? `, ${Math.round(s.tier_stability)}% tier-stable` : ""}
                 {a.rank ? `, rank #${a.rank}/${a.peer_count + 1}` : ""}
               </div>
+              {s.lenses?.evidence != null && (
+                <div className="mt-1 text-xs text-muted" title="The grade blends DYOR's first-principles model with what has lined up with later returns in its own history">
+                  fundamentals <span className="text-white">{fmt(s.lenses.fundamentals)}</span>, market evidence{" "}
+                  <span className="text-white">{fmt(s.lenses.evidence)}</span> ({Math.round((1 - s.lenses.evidence_weight) * 100)}/{Math.round(s.lenses.evidence_weight * 100)})
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -511,13 +517,54 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
                 </tbody>
                 <tfoot>
                   <tr className="border-t border-edge font-semibold text-white">
-                    <td className="py-2 pr-3" colSpan={4}>Raw score = Σ points</td>
-                    <td className="py-2 text-right tabular-nums">{fmt(ex.gate.raw_score)}</td>
+                    <td className="py-2 pr-3" colSpan={4}>{ex.lenses?.evidence ? "Fundamentals = Σ points" : "Raw score = Σ points"}</td>
+                    <td className="py-2 text-right tabular-nums">{fmt(ex.lenses?.evidence ? ex.lenses.fundamentals.score : ex.gate.raw_score)}</td>
                   </tr>
                 </tfoot>
               </table>
             </div>
           </div>
+
+          {/* two lenses */}
+          {ex.lenses?.evidence && (
+            <div className="mt-6">
+              <div className="font-semibold text-white">Two lenses</div>
+              <p className="mt-1 text-xs text-muted">
+                The fundamentals above are DYOR&apos;s first-principles model: what a token should be worth over time. Market evidence is
+                the rule that has lined up best with later returns in DYOR&apos;s own history: tokenomics counted twice, fundamentals, and calm
+                trading without a recent run-up. The grade splits the difference.
+              </p>
+              <div className="scroll-x mt-2">
+                <table className="w-full text-xs sm:text-sm">
+                  <tbody>
+                    {ex.lenses.evidence.parts.map((p) => (
+                      <tr key={p.part} className="border-t border-edge">
+                        <td className="py-1.5 pr-3 text-muted">Evidence: {p.label}</td>
+                        <td className="pr-3 text-right tabular-nums text-muted">{Math.round(p.weight * 100)}%</td>
+                        <td className="text-right tabular-nums">{fmt(p.score)}</td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-edge text-white">
+                      <td className="py-2 pr-3">Market evidence</td>
+                      <td className="pr-3 text-right tabular-nums">{Math.round(ex.lenses.evidence.weight * 100)}%</td>
+                      <td className="text-right tabular-nums">{fmt(ex.lenses.evidence.score)}</td>
+                    </tr>
+                    <tr className="border-t border-edge text-white">
+                      <td className="py-2 pr-3">Fundamentals</td>
+                      <td className="pr-3 text-right tabular-nums">{Math.round(ex.lenses.fundamentals.weight * 100)}%</td>
+                      <td className="text-right tabular-nums">{fmt(ex.lenses.fundamentals.score)}</td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t border-edge font-semibold text-white">
+                      <td className="py-2 pr-3" colSpan={2}>Raw score = the weighted blend</td>
+                      <td className="py-2 text-right tabular-nums">{fmt(ex.gate.raw_score)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
 
           {/* gate */}
           <div className="mt-6">

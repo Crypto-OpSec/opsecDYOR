@@ -95,9 +95,18 @@ scoring:
     onchain: 0.20                     # concentration, address growth, reserves
     social: 0.10                      # social volume, sentiment trend
     dev: 0.15                         # commits, contributors, EC dev trend
+  # The grade blends two lenses (dyor/scoring/evidence.py): the first-principles
+  # model above (weights) and a market-evidence score, the rule that best matched
+  # later returns relative to the board in DYOR's own runs (research/grades).
+  # weight = the evidence share of the blend: 0 = fundamentals only, 0.5 = an even split.
+  # Re-check monthly with research/grades/blend.py; lower it if the evidence fades.
+  evidence:
+    weight: 0.5
+    parts: { fundamental: 1.0, tokenomics: 2.0, low_turnover: 1.0, no_runup: 1.0 }
+    exclude_classes: ["stablecoin"]
   # Final score -> risk tier mapping (score is 0..1)
   tiers:
-    - { min: 0.80, label: "A (high conviction)" }
+    - { min: 0.72, label: "A (high conviction)" }   # 0.80 before the two-lens blend (2026-12-28): keeps A at ~1%
     - { min: 0.60, label: "B (qualified)" }
     - { min: 0.40, label: "C (watchlist)" }
     - { min: 0.00, label: "D (avoid)" }

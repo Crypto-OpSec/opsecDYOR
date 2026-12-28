@@ -24,7 +24,7 @@ FEATURE_META: dict[str, tuple[str, str, str]] = {
     "value_accrual": ("Token sink", "Share of revenue routed back to holders (buyback / burn / staking).", "higher"),
     # on-chain
     "top10_concentration": ("Top-10 holders", "Supply held by the 10 largest wallets. High = whale / dump risk.", "lower"),
-    "address_growth": ("Active-address growth", "Daily active addresses: last-30-day mean vs first-30-day mean of a 90-day window.", "higher"),
+    "address_growth": ("Active-address growth", "Daily active addresses: last-30-day mean vs first-30-day mean of a 90-day window (Coin Metrics, growthepie, else Santiment). Where none covers a token: holder-count growth over about 60 days from stored runs.", "higher"),
     "reserve_trend": ("Exchange reserves", "Trend in exchange-held supply. Declining = accumulation.", "lower"),
     # social
     "social_trend": ("Social trend", "Trend in social volume and mentions (Santiment).", "higher"),
@@ -32,7 +32,7 @@ FEATURE_META: dict[str, tuple[str, str, str]] = {
     "watchlist_users": ("Watchlists", "How many CoinGecko users track the token: a broad, free attention and adoption signal.", "higher"),
     "watchlist_growth": ("Watchlist trend", "Change in CoinGecko watchlists over about four weeks: is attention growing or fading?", "higher"),
     # dev
-    "dev_activity": ("Dev activity", "Average developer-activity events per day over a 90-day window, ranked against class peers. A sustained level: a busy or quiet month on its own is not a signal.", "higher"),
+    "dev_activity": ("Dev activity", "GitHub commits per day over a 90-day window across the project's accounts (Santiment developer events where GitHub has none), ranked against class peers. A sustained level: a busy or quiet month on its own is not a signal.", "higher"),
     "dev_commit_trend": ("Dev-activity trend", "Change in developer activity across the window (informational, not scored).", "higher"),
     "days_since_last_commit": ("Days since last push", "How recently the team shipped code (gate input).", "lower"),
 }

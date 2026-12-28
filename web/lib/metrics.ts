@@ -34,12 +34,12 @@ export const METRICS: Metric[] = [
   { key: "inflation_rate", kind: "feature", domain: "tokenomics", label: "Inflation", higherIsBetter: false, unit: "ratio", blurb: "Annual growth of circulating supply (Coin Metrics, native L1 and monetary coins)." },
   { key: "top10_concentration", kind: "feature", domain: "onchain", label: "Top-10 holders", higherIsBetter: false, unit: "ratio", blurb: "Supply held by the ten largest wallets (Ethplorer on Ethereum, GoPlus on Solana and other EVM chains)." },
   { key: "dex_liquidity", kind: "feature", domain: "onchain", label: "DEX liquidity", higherIsBetter: true, unit: "ratio", blurb: "DEX pool liquidity over market cap (DexScreener)." },
-  { key: "address_growth", kind: "feature", domain: "onchain", label: "Address growth", higherIsBetter: true, unit: "ratio", blurb: "Daily active addresses, last 30-day mean vs first 30-day mean of a 90-day window." },
+  { key: "address_growth", kind: "feature", domain: "onchain", label: "Address growth", higherIsBetter: true, unit: "ratio", blurb: "Daily active addresses, last 30-day mean vs first 30-day mean of a 90-day window. Where no activity source covers a token: holder-count growth from stored runs." },
   { key: "social_sentiment", kind: "feature", domain: "social", label: "Sentiment", higherIsBetter: true, unit: "ratio", blurb: "CoinGecko community up-vote share." },
   { key: "watchlist_users", kind: "feature", domain: "social", label: "Watchlists", higherIsBetter: true, unit: "count", blurb: "CoinGecko users tracking the token." },
   { key: "watchlist_growth", kind: "feature", domain: "social", label: "Watchlist trend", higherIsBetter: true, unit: "ratio", blurb: "Change in CoinGecko watchlists over about four weeks." },
   { key: "social_trend", kind: "feature", domain: "social", label: "Social trend", higherIsBetter: true, unit: "ratio", blurb: "Trend in social volume (needs a Santiment key)." },
-  { key: "dev_activity", kind: "feature", domain: "dev", label: "Dev activity", higherIsBetter: true, unit: "per_day", blurb: "Developer-activity events per day over 90 days." },
+  { key: "dev_activity", kind: "feature", domain: "dev", label: "Dev activity", higherIsBetter: true, unit: "per_day", blurb: "GitHub commits per day over 90 days (Santiment developer events where GitHub has none)." },
 ];
 
 export const metricByKey = (key: string) => METRICS.find((m) => m.key === key);

@@ -185,6 +185,10 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         healed = heal_from_history(records, con)
         if healed:
             print(f"refresh: carried last good values for {len(healed)} token(s) with failed feeds", file=sys.stderr)
+        from dyor.feeds import holder_growth_from_history
+        grown = holder_growth_from_history(records, con)
+        if grown:
+            print(f"refresh: address growth from stored holder counts for {len(grown)} token(s)", file=sys.stderr)
         run_id = db.persist_run(con, records, force=getattr(args, "force", False))
         keep = int(load_config().get("store", {}).get("keep_runs", 0) or 0)
         pruned = db.prune_runs(con, keep) if keep else 0

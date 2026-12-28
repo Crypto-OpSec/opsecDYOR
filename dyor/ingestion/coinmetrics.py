@@ -35,6 +35,14 @@ CM_ASSETS: dict[str, str] = {
     "stellar": "xlm", "algorand": "algo", "internet-computer": "icp",
     "avalanche-2": "avaxc", "ethereum-classic": "etc", "zcash": "zec", "dash": "dash",
     "flow": "flow_native",
+    # ERC-20s (verified live 2026-12-28): Ethereum-side activity only, so an
+    # L2-heavy token reads low in level, but the growth reduction compares the
+    # token with itself. MATIC, SHIB, PEPE and BSV are not served.
+    "uniswap": "uni", "lido-dao": "ldo", "compound-governance-token": "comp",
+    "curve-dao-token": "crv", "sushi": "sushi", "havven": "snx", "balancer": "bal",
+    "1inch": "1inch", "yearn-finance": "yfi", "aave": "aave", "maker": "mkr",
+    "chainlink": "link", "decred": "dcr", "digibyte": "dgb",
+    "dai": "dai", "usd-coin": "usdc", "tether": "usdt",
 }
 
 

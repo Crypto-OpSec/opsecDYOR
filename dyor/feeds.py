@@ -35,6 +35,9 @@ FEED_FIELDS: dict[str, list[str]] = {
     "coinmetrics": ["inflation_rate", "address_growth"],
     "growthepie": ["address_growth"],
     "dexscreener": ["dex_liquidity"],
+    # GitHub commit search (2026-12-28): the scored dev level now that Santiment's
+    # free quota runs out mid-month. Santiment stays as the fallback.
+    "github_commits": ["dev_activity", "dev_activity_events"],
 }
 
 # feed → the `_inputs` entries (the ledger's raw figures) it produces.
@@ -49,6 +52,7 @@ FEED_INPUT_KEYS: dict[str, list[str]] = {
     "coinmetrics": ["inflation", "activity"],
     "growthepie": ["activity"],
     "dexscreener": ["dex_liquidity"],
+    "github_commits": ["dev_commits"],
 }
 
 # scored feature → its PRIMARY feed: the first one listed (derived, so the two
@@ -149,3 +153,54 @@ def domains_for_feeds(feeds: list[str], feature_spec: dict[str, list[tuple[str, 
     """Which of a class's domains draw on the given feeds (for the advisory)."""
     fields = {f for feed in feeds for f in FEED_FIELDS.get(feed, [])}
     return [d for d, feats in feature_spec.items() if any(f in fields for f, _ in feats)]
+
+
+def holder_growth_from_history(records: list[dict[str, Any]], con: Any, *, span_days: int = 60,
+                               now: Any = None) -> list[str]:
+    """Address growth from DYOR's own stored holder counts, for tokens no activity
+    source covers (most contract tokens once Santiment's quota is spent). Compares
+    this run's `holder_count` (GoPlus) with the stored run closest to `span_days`
+    ago and scales the change to `span_days`: the early/late-third reduction of a
+    90-day activity series compares points about 60 days apart, so the figures
+    sit on a similar footing. Holder counts move slower than daily activity, so
+    the value is labelled `holders` wherever it is shown. Returns the tokens filled."""
+    from datetime import datetime, timezone
+
+    from dyor.store import db
+
+    needy = {r.get("token"): r for r in records
+             if r.get("address_growth") is None and (r.get("holder_count") or 0) > 0}
+    if not needy:
+        return []
+    now = now or datetime.now(timezone.utc)
+
+    def age(at: Any) -> float | None:
+        if at is None:
+            return None
+        if isinstance(at, str):
+            at = datetime.fromisoformat(at.replace("Z", "+00:00"))
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        return (now - at).total_seconds() / 86400
+
+    aged = [(rid, at, age(at)) for rid, at in db.runs(con)]
+    lo, hi = span_days * 2 / 3, span_days * 4 / 3
+    pick = min((x for x in aged if x[2] is not None and lo <= x[2] <= hi),
+               key=lambda x: abs(x[2] - span_days), default=None)
+    if pick is None:
+        return []
+    run_id, at, days = pick
+    then = {r.get("token"): r.get("holder_count") for r in db.records_for_run(con, run_id)}
+    filled = []
+    for token, rec in needy.items():
+        h0 = then.get(token)
+        if not h0 or h0 <= 0:
+            continue
+        growth = (rec["holder_count"] / h0) ** (span_days / days) - 1.0
+        rec["address_growth"] = growth
+        inputs = rec.setdefault("_inputs", {})
+        inputs.setdefault("feature_sources", {})["address_growth"] = "holders"
+        inputs["holder_growth"] = {"now": rec["holder_count"], "then": h0, "then_at": str(at),
+                                   "days": round(days, 1), "span_days": span_days, "growth": growth}
+        filled.append(token)
+    return filled

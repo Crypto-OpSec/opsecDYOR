@@ -16,6 +16,8 @@ export type Score = {
   flags: string[];
   advisories: string[];
   domain_scores: Record<string, number | null>;
+  /** The grade blends two lenses: first-principles fundamentals and market evidence. */
+  lenses?: { fundamentals: number | null; evidence: number | null; evidence_weight: number; evidence_parts: Record<string, number | null> };
   class?: ClassInfo;
   market?: Market;
 };
@@ -121,6 +123,12 @@ export type Explain = {
   domains: ExplainDomain[];
   gate: { applied?: boolean; rules: ExplainGateRule[]; flags: string[]; cap: number | null;
           raw_score: number | null; final_score: number | null };
+  lenses?: {
+    fundamentals: { label: string; score: number | null; weight: number; meaning: string };
+    evidence: { label: string; score: number | null; weight: number; meaning: string;
+                parts: { part: string; label: string; score: number | null; weight: number }[] } | null;
+    configured_evidence_weight: number;
+  };
   tier: { tier: string; thresholds: { label: string; min: number }[]; stability: number | null;
           confidence: string; coverage: { present: number; total: number; pct: number | null } };
 };

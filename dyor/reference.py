@@ -53,6 +53,11 @@ def build_references(
 
     con = db.connect()
     try:
+        # Same holder-growth fallback the weekly refresh applies, so the anchor
+        # and live tokens carry address growth from the same sources.
+        from dyor.feeds import holder_growth_from_history
+        for recs in collected.values():
+            holder_growth_from_history(recs, con)
         counts = {cls: db.upsert_reference(con, cls, recs) for cls, recs in collected.items()}
     finally:
         con.close()

@@ -14,14 +14,15 @@ export const metadata: Metadata = pageMeta({
 const FEEDS: Record<string, string> = {
   coingecko: "Price, market cap, supply, volume, watchlists",
   defillama: "Fees, revenue, TVL, audits, unlocks, DEX pools",
-  santiment: "Active addresses and developer activity",
+  santiment: "Active addresses and developer activity (fallback when the sources below have none)",
   github: "Most recent code push",
+  github_commits: "Developer activity: commits over 90 days",
   ethplorer: "Top holders (Ethereum tokens)",
   sourcify: "Contract verification",
   cryptorank: "Vesting schedules (needs a paid plan; not queried)",
   unlocks: "Upcoming token unlocks",
   goplus: "Token security checks and holders",
-  coinmetrics: "On-chain network data",
+  coinmetrics: "On-chain activity and supply (L1s, monetary coins, major ERC-20s)",
   growthepie: "Layer 2 activity",
   dexscreener: "DEX liquidity",
 };

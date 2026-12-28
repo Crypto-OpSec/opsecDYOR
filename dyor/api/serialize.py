@@ -62,6 +62,14 @@ def score_to_dict(sr: ScoreResult) -> dict[str, Any]:
         "flags": list(sr.flags),
         "advisories": list(sr.advisories),
         "domain_scores": {k: display(v) for k, v in sr.domain_scores.items()},
+        # The grade blends two lenses: the first-principles model and the market
+        # evidence (what has lined up with later returns). evidence None = not applied.
+        "lenses": {
+            "fundamentals": display(sr.fundamentals_score),
+            "evidence": display(sr.evidence_score) if sr.evidence_score is not None else None,
+            "evidence_weight": round(sr.evidence_weight, 2),
+            "evidence_parts": {k: display(v) for k, v in sr.evidence_parts.items()},
+        },
     }
 
 
@@ -88,6 +96,11 @@ def analysis_summary(res, score: dict[str, Any], record: dict[str, Any],
     if res.rank:
         head += f", rank #{res.rank} of {res.peer_count + 1} same-class peers"
     parts = [head + "."]
+    lens = score.get("lenses") or {}
+    if lens.get("evidence") is not None:
+        w = round((lens.get("evidence_weight") or 0) * 100)
+        parts.append(f"The score blends two lenses: fundamentals {lens.get('fundamentals')}/100 (first principles, {100 - w}%) "
+                     f"and market evidence {lens['evidence']}/100 (what has lined up with later returns, {w}%).")
     if explain_d and explain_d.get("domains"):
         doms = []
         for d in explain_d["domains"]:
@@ -96,7 +109,7 @@ def analysis_summary(res, score: dict[str, Any], record: dict[str, Any],
                 doms.append(f"{d['label'].lower()} no data (its {w}% weight redistributed)")
             else:
                 doms.append(f"{d['label'].lower()} {d['score']}/100 (weight {w}%)")
-        parts.append("Domains, 0 to 100, with each one's weight in this class's composite: " + ", ".join(doms) + ".")
+        parts.append("Fundamentals domains, 0 to 100, with each one's weight in this class's model: " + ", ".join(doms) + ".")
     cov = score.get("coverage")
     parts.append(f"Data coverage {score.get('features_present')}/{score.get('features_total')} features"
                  + (f" ({round(cov)}%)" if cov is not None else "")

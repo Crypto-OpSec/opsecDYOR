@@ -742,6 +742,7 @@ def classes() -> dict[str, Any]:
 def methodology() -> dict[str, Any]:
     from dyor.ingestion.treasury import live_reference
     from dyor.scoring.composite import SCORE_SCALE, display
+    from dyor.scoring.evidence import describe
 
     cfg = load_config()
     return {
@@ -753,6 +754,7 @@ def methodology() -> dict[str, Any]:
                   for t in cfg["scoring"]["tiers"]],
         # each rule carries `active_on_open_data` — three of the five can't fire
         # without a keyed source, and a "transparent" methodology should say so
+        "blend": describe(cfg),
         "gating": {name: {**rule, **({"cap": display(rule["cap"], 0)} if rule.get("cap") is not None else {})}
                    for name, rule in rule_activity(cfg).items()},
         "reference": live_reference(cfg),

@@ -124,7 +124,7 @@ def test_mcp_instructions_and_methodology_state_the_scale():
     assert "0 to 100" in mcp_server.INSTRUCTIONS and "never multiply" in mcp_server.INSTRUCTIONS
     m = mcp_server.methodology()
     assert m["scale"] == 100 and m["class_weights"]["l1"]["fundamental"] == pytest.approx(0.18)
-    assert m["tiers"][0]["min"] in (80, 80.0)
+    assert m["tiers"][0]["min"] in (72, 72.0)
 
 
 def test_heal_from_history_reaches_past_a_run_that_also_failed():

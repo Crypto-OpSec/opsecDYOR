@@ -33,7 +33,7 @@ from dyor.ingestion import defillama as dl_mod
 from dyor.ingestion.defillama import DefiLlamaClient
 from dyor.ingestion.dexscreener import DEX_CHAINS, DexScreenerClient
 from dyor.ingestion.ethplorer import EthplorerClient
-from dyor.ingestion.github import GitHubClient
+from dyor.ingestion.github import GitHubClient, GitHubSearchClient
 from dyor.ingestion.goplus import GOPLUS_CHAINS, GoPlusClient
 from dyor.ingestion.growthepie import GTP_CHAINS, GrowthepieClient
 from dyor.ingestion.llama_unlocks import LlamaUnlocksClient
@@ -401,6 +401,7 @@ def build_record(
             "total_supply": total,
             "ath_change_pct": market.get("ath_change_percentage"),
             "price_change_24h_pct": market.get("price_change_percentage_24h"),
+            "price_change_30d_pct": market.get("price_change_percentage_30d_in_currency"),
         },
         # --- informational (not scored): the raw figures behind each feature ---
         "_inputs": {
@@ -643,6 +644,7 @@ class Collector:
         self.cg = CoinGeckoClient(self.config, use_cache=use_cache)
         self.dl = DefiLlamaClient(self.config, use_cache=use_cache)
         self.gh = GitHubClient(self.config, use_cache=use_cache)
+        self.ghs = GitHubSearchClient(self.config, use_cache=use_cache)
         self.san = SantimentClient(self.config, use_cache=use_cache)
         self.cr = CryptoRankClient(self.config, use_cache=use_cache)
         self.eth = EthplorerClient(self.config, use_cache=use_cache)
@@ -693,6 +695,22 @@ class Collector:
                 best = (iso, name)
         return best if best else (None, None)
 
+    def _commits(self, token: str, accounts: list[str], window: int) -> dict[str, Any] | None:
+        """{commits, days, per_day, accounts}: commits to default branches across
+        every GitHub account found for the token over the last `window` days
+        (summed: a project that moved org, solana-labs to anza-xyz, counts
+        both). None when no account answered."""
+        since = (datetime.now(timezone.utc) - timedelta(days=window)).strftime("%Y-%m-%d")
+        counts: dict[str, int] = {}
+        for name in accounts:
+            n = self._try("github_search", token, lambda a=name: self.ghs.commits_since(a, since))
+            if n is not None:
+                counts[name] = n
+        if not counts:
+            return None
+        total = sum(counts.values())
+        return {"commits": total, "days": window, "per_day": total / window, "accounts": counts}
+
     def _pool_index(self) -> dict[str, dict[str, Any]]:
         """DefiLlama's DEX pools by contract, parsed once an hour per process (the
         list is ~13 MB; the HTTP layer caches it for a day)."""
@@ -734,8 +752,14 @@ class Collector:
         row = self._chains.get(chain_name)
         return row.get("tvl") if row else None
 
-    def _santiment_growth(self, token: str, slug: str) -> dict[str, float | None]:
+    def _santiment_growth(self, token: str, slug: str, *, want_daa: bool = True,
+                          want_dev: bool = True) -> dict[str, float | None]:
         """Fetch Santiment series for one slug and reduce to growth signals.
+
+        Santiment is the FALLBACK since 2026-12-28: its free tier (1000 calls a
+        month) ran out mid-month and left most of the board stale. Coin Metrics,
+        growthepie and GitHub commit search answer first; `want_daa` / `want_dev`
+        skip the calls those already answered.
 
         active-address growth + dev-activity trend are free/anonymous; social
         volume needs a key, so it's only attempted when one is configured.
@@ -761,8 +785,9 @@ class Collector:
                 return None
             return float(sum((p.get("value") or 0) for p in series))
 
-        daa = self._try("santiment", token, lambda: self.san.daily_active_addresses(slug, fi, ti))
-        dev = self._try("santiment", token, lambda: self.san.dev_activity(slug, fi, ti))
+        daa = (self._try("santiment", token, lambda: self.san.daily_active_addresses(slug, fi, ti))
+               if want_daa else None)
+        dev = self._try("santiment", token, lambda: self.san.dev_activity(slug, fi, ti)) if want_dev else None
         social = (
             self._try("santiment", token, lambda: self.san.social_volume(slug, fi, ti))
             if self._has_santiment_key else None
@@ -867,12 +892,13 @@ class Collector:
             gh_accounts = github_accounts(tok, target.github_org, meta.get("github_repos"))
             gh_on = bool(gh_accounts) and self._github_enabled
             gh_account = None
+            dev_commits = None
             if gh_on:
                 last_push, gh_account = self._latest_push(tok, gh_accounts)
+                dev_commits = self._commits(tok, gh_accounts, window)
 
             san_slug = san_slugs.get(tok) or (SLUG_OVERRIDES.get(target.santiment_slug, target.santiment_slug)
                                               if target.santiment_slug else None)
-            santiment = self._santiment_growth(tok, san_slug) if san_slug else {}
 
             # Unlock overhang + VC backing via CryptoRank (v0 open path is dead
             # since 2026-09 and disabled in config; a key re-enables via v3).
@@ -982,20 +1008,28 @@ class Collector:
                        if cm_asset else None)
             inflation = cm_mod.inflation_detail(cm_rows) if cm_rows else None
 
-            # Address growth: Santiment first (the reference baskets were built on
-            # it), then Coin Metrics, then growthepie for L2s. Same reduction.
-            address_growth = santiment.get("address_growth")
+            # Address growth: Coin Metrics, then growthepie for L2s, then Santiment
+            # (the reference baskets were built on it; same early/late-third
+            # reduction, so the figure means the same whichever source ran).
+            # Santiment moved last on 2026-12-28: its free quota runs out.
             activity = None
-            if address_growth is None and cm_rows:
+            if cm_rows:
                 activity = growth_from_values(cm_mod.activity_values(cm_rows, window), window, "coinmetrics")
             gtp_key = GTP_CHAINS.get(tok)
             gtp_vals = None
-            if address_growth is None and activity is None and gtp_key:
+            if activity is None and gtp_key:
                 gtp_vals = self._try("growthepie", tok, lambda k=gtp_key: self.gtp.daa_series(k))
                 if gtp_vals:
                     activity = growth_from_values(gtp_vals, window, "growthepie")
-            if activity:
-                address_growth = activity["growth"]
+            want_daa, want_dev = activity is None, dev_commits is None
+            santiment = (self._santiment_growth(tok, san_slug, want_daa=want_daa, want_dev=want_dev)
+                         if san_slug and (want_daa or want_dev) else {})
+            address_growth = activity["growth"] if activity else santiment.get("address_growth")
+            dev_activity = santiment.get("dev_activity")
+            dev_events = santiment.get("dev_activity_events")
+            if dev_commits is not None:
+                dev_activity = dev_commits["per_day"]
+                dev_events = dev_commits["commits"]
 
             # DEX liquidity (DexScreener), memecoins and DeFi tokens only.
             dx_pick = pick_platform(plats, native, DEX_CHAINS) if asset_class in ("meme", "defi", "general") else None
@@ -1017,6 +1051,8 @@ class Collector:
                 feature_sources["top10_concentration"] = top10_source
             if address_growth is not None:
                 feature_sources["address_growth"] = "santiment" if activity is None else activity["source"]
+            if dev_commits is not None:
+                feature_sources["dev_activity"] = "github_commits"
             if verified_source:
                 feature_sources["contract_verified"] = verified_source
             if liq_source and dex_liquidity is not None:
@@ -1026,6 +1062,7 @@ class Collector:
             extra_inputs = {
                 "feature_sources": feature_sources,
                 "activity": activity,              # non-Santiment address-growth working
+                "dev_commits": dev_commits,        # {commits, days, per_day, accounts}
                 "inflation": inflation,            # {supply_now, supply_then, days, rate}
                 "dex_liquidity": liq,              # {liquidity_usd, pools[, source]}
                 "defillama_token": dl_token,       # {contract, price, confirmed, price_gap, pool_tvl_usd, pools, projects}
@@ -1038,8 +1075,8 @@ class Collector:
                 last_push_iso=last_push, unlock=unlock,
                 address_growth=address_growth,
                 dev_commit_trend=santiment.get("dev_commit_trend"),
-                dev_activity=santiment.get("dev_activity"),
-                dev_activity_events=santiment.get("dev_activity_events"),
+                dev_activity=dev_activity,
+                dev_activity_events=dev_events,
                 social_trend=santiment.get("social_trend"),
                 unlock_overhang=overhang,
                 top10_concentration=top10,
@@ -1105,19 +1142,21 @@ class Collector:
                 "unlocks": _feed_status(unlocks_on, unlock_inputs if unlock_key else None,
                                         self._errored(tok, "llama_unlocks")),
                 "coinmetrics": _feed_status(bool(cm_asset), cm_rows, self._errored(tok, "coinmetrics")),
-                "growthepie": _feed_status(bool(gtp_key) and santiment.get("address_growth") is None
-                                           and not (activity and activity["source"] == "coinmetrics"),
+                "growthepie": _feed_status(bool(gtp_key) and not (activity and activity["source"] == "coinmetrics"),
                                            gtp_vals, self._errored(tok, "growthepie")),
                 "dexscreener": _feed_status(bool(dx_pick), liq, self._errored(tok, "dexscreener")),
                 "sourcify": _feed_status(bool(v_addr), contract_verified, self._errored(tok, "sourcify")),
-                "santiment": _feed_status(bool(san_slug), santiment.get("address_growth"), self._errored(tok, "santiment")),
+                # off when the free substitutes answered and Santiment was not asked
+                "santiment": _feed_status(bool(santiment), santiment.get("address_growth") or santiment.get("dev_activity"),
+                                          self._errored(tok, "santiment")),
                 "github": _feed_status(gh_on, last_push, self._errored(tok, "github")),
+                "github_commits": _feed_status(gh_on, dev_commits, self._errored(tok, "github_search")),
             }
             records.append(record)
         return records
 
     def close(self) -> None:
-        for client in (self.cg, self.dl, self.gh, self.san, self.cr, self.eth, self.sf,
+        for client in (self.cg, self.dl, self.gh, self.ghs, self.san, self.cr, self.eth, self.sf,
                        self.gp, self.lu, self.cm, self.gtp, self.dx):
             client.close()
 

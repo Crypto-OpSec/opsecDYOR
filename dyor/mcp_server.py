@@ -53,7 +53,8 @@ INSTRUCTIONS = (
     "worth a closer look, what its red flags are, or how two tokens compare. "
     "DYOR scores crypto tokens on the dimensions that matter for their asset class "
     "(DeFi protocols on fees/revenue/TVL, monetary assets on scarcity/adoption, "
-    "memecoins on distribution/social, etc.), normalizes across peers, then applies "
+    "memecoins on distribution/social, etc.), normalizes across peers, blends that "
+    "first-principles score 50/50 with a market-evidence score, then applies "
     "hard disqualifier gates. Use `analyze_token` to vet a specific token by name, "
     "symbol, or contract address (it resolves cross-chain). EVERY score, domain "
     "score, percentile, coverage and tier-stability figure is ALREADY on a 0 to 100 "
@@ -373,6 +374,7 @@ def methodology() -> dict[str, Any]:
 
     from dyor.classes import LABELS
     from dyor.scoring.composite import SCORE_SCALE, display
+    from dyor.scoring.evidence import describe
 
     cfg = load_config()
     return {
@@ -381,6 +383,7 @@ def methodology() -> dict[str, Any]:
         "weights_note": "`weights` is the DeFi / general profile; every class has its own, see class_weights",
         "class_weights": {name: class_to_dict(name)["weights"] for name in LABELS},
         "tiers": [{**t, "min": display(t["min"], 0)} for t in cfg["scoring"]["tiers"]],
+        "blend": describe(cfg),
         "gates": rule_activity(cfg),  # each with active_on_open_data
         "reference": live_reference(cfg),
         "domains": {k: {"label": v[0], "description": v[1]} for k, v in DOMAIN_META.items()},

@@ -86,3 +86,38 @@ class GitHubClient(BaseClient):
             params={"sort": "pushed", "direction": "desc", "per_page": 1},
         )
         return repos[0]["pushed_at"] if repos else None
+
+
+class GitHubSearchClient(GitHubClient):
+    """Commit counts through the search API, which has its own budget: 30
+    requests a minute with a token (10 without), separate from the 5000/hr core
+    limit. One request per account: `total_count` is the whole count even
+    though only one item is returned.
+
+    This replaces Santiment's developer activity (quota-bound, 1000 calls a
+    month) as the scored dev signal: commits per day over the window, across
+    every GitHub account found for the token."""
+
+    name = "github_search"
+    default_rate_per_min = 25.0
+    UNAUTHED_RATE_PER_MIN = 8.0
+
+    def commits_since(self, account: str, since: str) -> int | None:
+        """Commits to the default branches of `account`'s repos since `since`
+        (YYYY-MM-DD). Tries the account as an org, then as a user; None when
+        GitHub knows neither."""
+        found: int | None = None
+        for kind in ("org", "user"):  # an org query for a user answers 0 (or 422), not an error
+            try:
+                data = self.get_json(f"{self.base_url}/search/commits",
+                                     params={"q": f"{kind}:{account} committer-date:>={since}", "per_page": 1})
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code == 422:  # "cannot be searched": unknown as this kind
+                    continue
+                raise
+            total = (data or {}).get("total_count")
+            if isinstance(total, int):
+                found = max(found or 0, total)
+                if total:
+                    break
+        return found

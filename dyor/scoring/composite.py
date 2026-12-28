@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from dyor.scoring.evidence import blend, evidence_score, settings
 from dyor.config import load_config
 from dyor.scoring.gate import GateResult, evaluate
 from dyor.scoring.weights import Weights, load_weights
@@ -53,6 +54,13 @@ class ScoreResult:
     # final score is the raw score, and `flags` lists the rules that WOULD have
     # tripped (evidence, not enforcement).
     gates_applied: bool = True
+    # The two lenses behind raw_score (dyor/scoring/evidence.py): the first-principles
+    # model and the market-evidence score, and the share the evidence had in the blend.
+    # evidence_score None = the lens did not apply (stablecoin, or nothing to go on).
+    fundamentals_score: float = float("nan")
+    evidence_score: float | None = None
+    evidence_weight: float = 0.0
+    evidence_parts: dict[str, float] = field(default_factory=dict)
 
     @property
     def confidence(self) -> str:
@@ -86,7 +94,7 @@ def combine(domain_scores: dict[str, float], weights: Weights) -> float:
 
 
 def _tier_stability(domain_scores: dict, weights: Weights, gate_result: GateResult,
-                    cfg: dict, base_final: float) -> float:
+                    cfg: dict, base_final: float, evidence: float | None = None, ev_weight: float = 0.0) -> float:
     """Robustness: fraction of ±20% per-domain weight perturbations that keep the
     tier. A token whose tier flips under a small re-weighting is a fragile call."""
     if _is_missing(base_final):
@@ -103,7 +111,7 @@ def _tier_stability(domain_scores: dict, weights: Weights, gate_result: GateResu
     same = 0
     for wd in perts:
         total = sum(wd.values()) or 1.0
-        f = gate_result.apply(combine(domain_scores, Weights({k: v / total for k, v in wd.items()})))
+        f = gate_result.apply(blend(combine(domain_scores, Weights({k: v / total for k, v in wd.items()})), evidence, ev_weight))
         if not _is_missing(f) and to_tier(f, cfg).strip()[:1] == base_letter:
             same += 1
     return same / len(perts)
@@ -145,7 +153,10 @@ def score_token(
     cfg = config if config is not None else load_config()
     w = weights if weights is not None else load_weights(cfg)
 
-    raw = combine(domain_scores, w)
+    fundamentals = combine(domain_scores, w)
+    ev, ev_parts = evidence_score(domain_scores, record or {}, cfg)
+    ev_weight = settings(cfg)[0] if ev is not None else 0.0
+    raw = blend(fundamentals, ev, ev_weight)
 
     if gate_result is None:
         gate_result = evaluate(record or {}, cfg)
@@ -164,9 +175,13 @@ def score_token(
         features_present=present,
         features_total=total,
         advisories=list(advisories or []),
-        tier_stability=_tier_stability(domain_scores, w, enforced, cfg, final),
+        tier_stability=_tier_stability(domain_scores, w, enforced, cfg, final, ev, ev_weight),
         feature_scores=dict(feature_scores or {}),
         feature_ref_n=dict(feature_ref_n or {}),
         gate_cap=enforced.cap,
         gates_applied=apply_gates,
+        fundamentals_score=fundamentals,
+        evidence_score=ev,
+        evidence_weight=ev_weight,
+        evidence_parts=ev_parts,
     )

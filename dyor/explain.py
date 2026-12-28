@@ -185,12 +185,25 @@ def feature_working(feature: str, inputs: dict[str, Any] | None) -> tuple[list[d
     if feature == "address_growth":
         act = i.get("activity") or {}
         src = (i.get("feature_sources") or {}).get("address_growth")
+        if src == "holders" and i.get("holder_growth"):
+            h = i["holder_growth"]
+            return ([_inp("holders_now", "Holders now (GoPlus)", h.get("now"), "count", "goplus"),
+                     _inp("holders_then", f"Holders {h.get('days')} days ago (stored run)", h.get("then"), "count", "goplus"),
+                     _inp("holders_days", "days between", h.get("days"), "days", "goplus"),
+                     _inp("holders_span", "scaled to", h.get("span_days"), "days", "goplus")],
+                    "({holders_now} ÷ {holders_then}) ^ ({holders_span} ÷ {holders_days}) − 1")
         if act and src and src != "santiment":
             return _growth_inputs("daa", "Daily active addresses", act, act.get("window_days"), src)
         return _growth_inputs("daa", "Daily active addresses", san.get("daily_active_addresses"), san.get("window_days"))
     if feature == "dev_commit_trend":
         return _growth_inputs("dev", "Dev-activity events", san.get("dev_activity"), san.get("window_days"))
     if feature == "dev_activity":
+        gc = i.get("dev_commits") or {}
+        if (i.get("feature_sources") or {}).get("dev_activity") == "github_commits" and gc.get("days"):
+            return ([_inp("dev_commits", "GitHub commits in window (" + ", ".join(sorted(gc.get("accounts") or {})) + ")",
+                          gc.get("commits"), "count", "github"),
+                     _inp("dev_days", "window", gc["days"], "days", "github")],
+                    "{dev_commits} ÷ {dev_days}")
         d = san.get("dev_activity") or {}
         if d.get("events") is None or not d.get("n"):
             return [], None
@@ -313,7 +326,7 @@ def explain(record: dict | None, result: ScoreResult | None, config: dict | None
         "dead_token": [
             ev("Days since last GitHub push" + (f" ({gh})" if gh else ""), rec.get("days_since_last_commit"),
                "days", f"trips at {crit.get('no_commits_days', 180)} days or more"),
-            ev("Santiment dev events in window", rec.get("dev_activity_events"), "count", "> 0 overrules a stale GitHub org"),
+            ev("Dev events in window (GitHub commits, else Santiment)", rec.get("dev_activity_events"), "count", "> 0 overrules a stale GitHub org"),
             ev("24h volume", rec.get("daily_volume_usd"), "usd", f"trips below ${crit.get('min_daily_volume_usd', 1000.0):,.0f}"),
         ],
     }
@@ -353,4 +366,23 @@ def explain(record: dict | None, result: ScoreResult | None, config: dict | None
         "missing_core_penalty": display(cfg["scoring"].get("missing_core_penalty", 0.0)),
         "scale": 100,
     }
-    return {"method": method, "features": features, "domains": domains, "gate": gate, "tier": tier}
+    # --- the two lenses behind the raw score (dyor/scoring/evidence.py) -------
+    from dyor.scoring.evidence import PART_LABEL, settings
+
+    ev_w, part_w, _ = settings(cfg)
+    used_w = sum(part_w.get(k, 0) for k in result.evidence_parts) or 1.0
+    lenses = {
+        "fundamentals": {"label": "Fundamentals", "score": display(result.fundamentals_score),
+                         "weight": round(1 - result.evidence_weight, 4),
+                         "meaning": "the first-principles model: the domains and features below"},
+        "evidence": None if result.evidence_score is None else {
+            "label": "Market evidence", "score": display(result.evidence_score),
+            "weight": round(result.evidence_weight, 4),
+            "meaning": "what has lined up with later returns in DYOR's own history: tokenomics counted twice, "
+                       "fundamentals, and calm trading without a recent run-up",
+            "parts": [{"part": k, "label": PART_LABEL.get(k, k), "score": display(v),
+                       "weight": round(part_w.get(k, 0) / used_w, 4)} for k, v in result.evidence_parts.items()],
+        },
+        "configured_evidence_weight": ev_w,
+    }
+    return {"method": method, "features": features, "domains": domains, "gate": gate, "tier": tier, "lenses": lenses}

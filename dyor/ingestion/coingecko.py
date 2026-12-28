@@ -114,6 +114,7 @@ class CoinGeckoClient(BaseClient):
                     "order": "market_cap_desc",
                     "per_page": _MARKETS_PAGE,
                     "page": 1,
+                    "price_change_percentage": "30d",   # the evidence score's run-up signal
                 },
             )
             out.extend(page or [])

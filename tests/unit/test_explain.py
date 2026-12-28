@@ -103,8 +103,14 @@ def test_contributions_add_up_to_the_score(scored, sample_config):
     ex = explain(recs[0], results["a"], sample_config)
     feat_sum = sum(f["contribution"] or 0 for f in ex["features"])
     dom_sum = sum(d["contribution"] or 0 for d in ex["domains"])
-    assert feat_sum == pytest.approx(ex["gate"]["raw_score"], abs=0.2)
-    assert dom_sum == pytest.approx(ex["gate"]["raw_score"], abs=0.2)
+    # the ledger adds up to the fundamentals lens; the raw score blends it with the evidence lens
+    fund = ex["lenses"]["fundamentals"]["score"]
+    assert feat_sum == pytest.approx(fund, abs=0.2)
+    assert dom_sum == pytest.approx(fund, abs=0.2)
+    ev = ex["lenses"]["evidence"]
+    if ev:
+        blended = (1 - ev["weight"]) * fund + ev["weight"] * ev["score"]
+        assert blended == pytest.approx(ex["gate"]["raw_score"], abs=0.2)
     present = [d for d in ex["domains"] if d["weight_renormalized"] is not None]
     assert sum(d["weight_renormalized"] for d in present) == pytest.approx(1.0, abs=1e-3)
     # percentages of the composite add to ~100 across the scored features
@@ -144,7 +150,7 @@ def test_gate_rows_show_evidence_and_cap(sample_config):
     assert labels[0].startswith("Days since last GitHub push (x-labs)") and "24h volume" in labels
     assert rules["anonymous_team"]["active_on_open_data"] is False
     # tier block: thresholds on the 0–100 scale, coverage counts
-    assert ex["tier"]["thresholds"][0] == {"label": "A (high conviction)", "min": 80}
+    assert ex["tier"]["thresholds"][0] == {"label": "A (high conviction)", "min": 72}
     assert ex["tier"]["coverage"]["total"] == results["d"].features_total
     assert ex["method"]["scale"] == 100 and ex["method"]["class"] == "defi"
 

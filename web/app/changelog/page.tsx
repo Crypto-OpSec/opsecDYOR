@@ -11,6 +11,9 @@ export const metadata: Metadata = pageMeta({
 // Add an entry at the top: { date: "YYYY-MM-DD", items: ["...", ...] }. Plain words, what changed for the reader.
 const ENTRIES: { date: string; items: string[] }[] = [
   { date: "2026-12-28", items: [
+    "Grades now blend two lenses: the first-principles fundamentals score and a market evidence score built from what has lined up with later returns in DYOR's own history. Token pages show both. The A tier now starts at 72.",
+    "The treasury hurdle now uses the live 10-year yield from Treasury.gov instead of a fixed rate.",
+    "Developer activity now counts GitHub commits over 90 days, and address growth comes from Coin Metrics (now covering major ERC-20s such as UNI, AAVE, LDO and LINK), growthepie or stored holder counts. Santiment, whose free quota ran out, is now only a fallback.",
     "New data status page: when the board was last updated, when the next refresh runs, and how each source did.",
     "Free accounts get 50 API and MCP calls a day of their own (up from 25).",
     "Watch and Team can add 1,000 calls for $0.99 when the monthly allowance runs out. Bought calls never expire.",
