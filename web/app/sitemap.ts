@@ -17,6 +17,7 @@ const STATIC: { path: string; priority: number; changeFrequency: MetadataRoute.S
   { path: "/screener", priority: 0.8, changeFrequency: "weekly", data: true },
   { path: "/compare", priority: 0.7, changeFrequency: "weekly" },
   { path: "/methodology", priority: 0.8, changeFrequency: "monthly" },
+  { path: "/learn", priority: 0.5, changeFrequency: "monthly" },
   { path: "/api-mcp", priority: 0.7, changeFrequency: "monthly" },
   { path: "/tools", priority: 0.6, changeFrequency: "monthly" },
   { path: "/narratives", priority: 0.6, changeFrequency: "daily" },

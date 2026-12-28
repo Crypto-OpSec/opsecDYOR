@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Eye } from "lucide-react";
+import { track } from "@/lib/analytics";
 import { alertsUrl, fetchWatchlist, loginUrl, setWatched, useAccount, type Watchlist } from "@/lib/account";
 
 /** Add a token to the account's watchlist. Alerts for it (Telegram, webhook) are set up on the account page. */
@@ -21,7 +22,9 @@ export default function WatchButton({ id, className = "" }: { id: string; classN
   const base = `inline-flex items-center gap-1.5 rounded-lg border border-edge px-2.5 py-1 text-xs hover:border-brand/60 ${className}`;
   if (!user) {
     return (
-      <a href={loginUrl(typeof window === "undefined" ? "https://dyor.cryptoopsec.com" : window.location.href)} className={`${base} text-muted hover:text-white`}>
+      <a href={loginUrl(typeof window === "undefined" ? "https://dyor.cryptoopsec.com" : window.location.href)}
+        onClick={() => { track("watch_click", id); track("signin_shown", "watch"); }}
+        className={`${base} text-muted hover:text-white`}>
         <Eye className="h-3.5 w-3.5 text-brand" aria-hidden /> Watch
       </a>
     );
@@ -29,6 +32,7 @@ export default function WatchButton({ id, className = "" }: { id: string; classN
   const watching = Boolean(list?.tokens.some((t) => t.token === id));
 
   async function toggle() {
+    if (!watching) track("watch_click", id);
     setBusy(true); setMsg(null);
     const r = await setWatched(id, !watching);
     setBusy(false);

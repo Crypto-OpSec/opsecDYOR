@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     # the shared token. Unset token = counting is off.
     analytics_url: str = "http://127.0.0.1:3020/analytics/server"
     analytics_token: str | None = None
+    # The operator's own addresses (comma-separated): their API / MCP calls are counted under
+    # separate kinds (apiint, mcpint) so usage figures show outside demand only.
+    analytics_internal_ips: str = ""
 
     # Stage 2 paid add-ons
     tokenterminal_api_key: str | None = None

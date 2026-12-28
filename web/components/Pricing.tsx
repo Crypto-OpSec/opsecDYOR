@@ -29,6 +29,7 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
 
   const go = (id: TierId) => {
     track("checkout_open", `${id}:${period}`);
+    if (!user) track("signin_shown", "checkout");
     const dest = checkoutUrl(id, period);
     window.location.assign(user ? dest : loginUrl(dest));
   };

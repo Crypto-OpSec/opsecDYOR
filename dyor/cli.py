@@ -108,6 +108,37 @@ def _cmd_collect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_heal(args: argparse.Namespace) -> int:
+    """Repair the latest run in place: every feed that errored keeps its newest good
+    values from earlier runs (marked stale, dated). For a board published during an
+    outage; the weekly refresh does this itself from now on."""
+    from dyor.feeds import heal_from_history
+    from dyor.store import db
+
+    con = db.connect()
+    try:
+        meta = db.latest_run_meta(con)
+        if not meta:
+            print("heal: no stored run", file=sys.stderr)
+            return 1
+        records = db.records_for_run(con, meta[0])
+        healed = heal_from_history(records, con, max_runs=args.max_runs, skip_run=meta[0])
+        if not args.dry_run:
+            by_token = {r.get("token"): r for r in records}
+            for token in healed:
+                db.upsert_into_latest_run(con, by_token[token])
+    finally:
+        con.close()
+    feeds: dict[str, int] = {}
+    for fs in healed.values():
+        for f in fs:
+            feeds[f] = feeds.get(f, 0) + 1
+    summary = ", ".join(f"{f} x{n}" for f, n in sorted(feeds.items())) or "nothing to carry"
+    print(f"heal: {'would repair' if args.dry_run else 'repaired'} {len(healed)} of {len(records)} tokens in run {meta[0]} ({summary})",
+          file=sys.stderr)
+    return 0
+
+
 def _cmd_refresh(args: argparse.Namespace) -> int:
     """One unit of scheduled work: snapshot previous → collect+persist → alert.
 
@@ -148,6 +179,12 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
 
     con = db.connect()
     try:
+        # A feed that failed this run (a spent quota, an outage) keeps its last good
+        # values, marked stale and dated, instead of dropping domains from the score.
+        from dyor.feeds import heal_from_history
+        healed = heal_from_history(records, con)
+        if healed:
+            print(f"refresh: carried last good values for {len(healed)} token(s) with failed feeds", file=sys.stderr)
         run_id = db.persist_run(con, records, force=getattr(args, "force", False))
         keep = int(load_config().get("store", {}).get("keep_runs", 0) or 0)
         pruned = db.prune_runs(con, keep) if keep else 0
@@ -172,6 +209,8 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     _print_feed_summary(records, errors)
     alerts.emit(found)
     _dispatch_watched(prev_results, curr_results, records)
+    from dyor import analyze_cache
+    analyze_cache.prune()   # old cached live analyses
     return 0
 
 
@@ -441,6 +480,11 @@ def main(argv: list[str] | None = None) -> int:
                               "(by default they are unioned in, so the screener keeps the "
                               "majors and every asset class regardless of TVL churn)")
     refresh.set_defaults(func=_cmd_refresh)
+
+    heal = sub.add_parser("heal", help="carry last good values into the latest run for feeds that errored")
+    heal.add_argument("--max-runs", type=int, default=8, help="how many earlier runs to look back through")
+    heal.add_argument("--dry-run", action="store_true", help="report what would be repaired, write nothing")
+    heal.set_defaults(func=_cmd_heal)
 
     wc = sub.add_parser("watch-check", help="daily: re-score watched tokens, check 7-day unlocks, send alerts")
     wc.add_argument("--limit", type=int, default=150, help="most tokens to re-score in one run")

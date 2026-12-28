@@ -5,6 +5,7 @@ import WatchButton from "./WatchButton";
 import CompareLink from "./CompareLink";
 import { ClassBadge, DomainBars, fmt, fmtNum, fmtUsd, ScoreBar, TierBadge, tierColor, Warning } from "./ui";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { freshness, isDataAdvisory, redFlags, verdict } from "@/lib/verdict";
 import TokenLink from "./TokenLink";
 import PriceChart from "./PriceChart";
 
@@ -209,6 +210,10 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
   const feedKeys = feeds
     ? [...FEED_ORDER.filter((k) => k in feeds), ...Object.keys(feeds).filter((k) => !FEED_ORDER.includes(k))]
     : [];
+  const summaryLine = verdict(a);
+  const fresh = freshness(a);
+  const flagsPlain = s && s.gates_applied !== false ? redFlags(a) : [];
+  const gateCount = s && s.gates_applied !== false ? s.flags.length : 0;
 
   return (
     <div className="space-y-6">
@@ -229,24 +234,14 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
               {rec.audited === false && (
                 <span className="pill border border-rose-500/30 bg-rose-500/10 text-rose-300" title="DefiLlama has no audit on record for this protocol">no audit on record</span>
               )}
-              {rec.feeds && Object.values(rec.feeds).some((v) => v === "error") && (
-                <span className="pill border border-rose-500/30 bg-rose-500/10 text-rose-300" title="a data source failed this run and its features are missing">provisional</span>
-              )}
-              {rec.feeds && !Object.values(rec.feeds).some((v) => v === "error") && Object.values(rec.feeds).some((v) => v === "stale") && (
-                <span className="pill border border-amber-500/30 bg-amber-500/10 text-amber-300" title="a data source failed this run; its last stored values were carried forward">stale data carried</span>
-              )}
             </div>
             <div className="mt-1 text-sm text-muted">
-              {a.source?.kind === "stored"
-                ? <>scored from the board run of {a.source.collected_at ? a.source.collected_at.slice(0, 10) : "n/a"}</>
-                : <>matched by {r.matched_by}</>}
-              {r.market_cap_rank ? `, CG rank #${r.market_cap_rank}` : ""}.{" "}
-              <code className="text-xs">{r.gecko_id}</code>
+              {r.market_cap_rank ? <>Market cap rank #{r.market_cap_rank}. </> : null}
               {permalink && a.on_board && (
-                <>. <Link href={`/token/${encodeURIComponent(r.gecko_id)}`} className="text-brand hover:text-brand2">Permanent page</Link></>
+                <><Link href={`/token/${encodeURIComponent(r.gecko_id)}`} className="text-brand hover:text-brand2">Permanent page</Link>. </>
               )}
               {a.source?.kind === "stored" && (
-                <>. <Link href={`/analyze?q=${encodeURIComponent(r.gecko_id)}`} className="text-brand hover:text-brand2">Run a live analysis</Link></>
+                <Link href={`/analyze?q=${encodeURIComponent(r.gecko_id)}&live=1`} className="text-brand hover:text-brand2">Get today&apos;s numbers</Link>
               )}
             </div>
             {rec.class && <div className="mt-2 max-w-xl text-sm text-muted">{rec.class.description}</div>}
@@ -268,6 +263,19 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
             </div>
           )}
         </div>
+
+        {summaryLine && (
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-white">{summaryLine}</p>
+        )}
+        <details className="group mt-2 text-xs text-muted">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 hover:text-white">
+            <span className={`h-1.5 w-1.5 rounded-full ${fresh.warn ? "bg-amber-400" : "bg-emerald-400"}`} aria-hidden />
+            {fresh.label}{fresh.detail.length ? " (details)" : ""}
+          </summary>
+          {fresh.detail.length > 0 && (
+            <ul className="mt-1.5 list-disc space-y-1 pl-5">{fresh.detail.map((d) => <li key={d}>{d}</li>)}</ul>
+          )}
+        </details>
 
         {s && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -292,13 +300,16 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
                 {s.flags.length > 0 ? ` With them on, ${s.flags.join(", ")} would apply.` : " None of them would trip for this token."}
               </div>
             )}
-            {s.flags.length > 0 && s.gates_applied !== false && (
+            {gateCount > 0 && (
               <div className="mt-4 flex gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                <div><b>Gate flags:</b> {s.flags.join(", ")}. These capped or zeroed the score (see the gate table below).</div>
+                <div>
+                  <b>Red flag{gateCount > 1 ? "s" : ""}:</b> {flagsPlain.slice(0, gateCount).join("; ")}.
+                  <span className="text-rose-200/70"> {gateCount > 1 ? "These cap" : "This caps"} the score (rules in the table below).</span>
+                </div>
               </div>
             )}
-            {s.advisories.map((adv) => (
+            {s.advisories.filter((adv) => !isDataAdvisory(adv)).map((adv) => (
               <Warning key={adv} className="mt-2">{adv}</Warning>
             ))}
           </>

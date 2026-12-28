@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE, appJsonLd, jsonLd } from "@/lib/seo";
-import VideoEmbed from "@/components/VideoEmbed";
-import Pricing from "@/components/Pricing";
-import { BookOpen, Bot, ChartPie, Gauge, ListFilter, LockOpen, ScanSearch, ShieldAlert, TrendingUp, type LucideIcon } from "lucide-react";
+import { serverApi } from "@/lib/api";
+import { redFlags, verdict } from "@/lib/verdict";
+import HeroSearch from "@/components/HeroSearch";
+import { DomainBars, TierBadge, fmt } from "@/components/ui";
+import { Bot, Eye, ListChecks, Scale, ShieldAlert } from "lucide-react";
 
 export const metadata: Metadata = {
   title: { absolute: SITE.title },
@@ -11,189 +13,136 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-const FEATURES: { href: string; icon: LucideIcon; title: string; body: string }[] = [
-  {
-    href: "/analyze", icon: ScanSearch, title: "Analyze a token",
-    body: "Search by name, ticker or contract address on any chain. You get a 0 to 100 score, an A to D tier, gate flags, a market snapshot, a peer ranking and an analyst memo.",
-  },
-  {
-    href: "/screener", icon: ListFilter, title: "Screener",
-    body: "Rank every scored token by composite score, by one domain or by one metric. Filter by asset class, tier, gate flags and coverage, then compare your picks side by side.",
-  },
-  {
-    href: "/tools", icon: ChartPie, title: "Portfolio, barbell and backtest",
-    body: "Score a whole portfolio, build a barbell of BTC plus qualified smaller positions, and check whether past tiers predicted later returns.",
-  },
-  {
-    href: "/narratives", icon: TrendingUp, title: "Narrative rotation",
-    body: "See which sectors are gaining momentum, ranked across more than 700 CoinGecko categories.",
-  },
-  {
-    href: "/methodology", icon: BookOpen, title: "Methodology",
-    body: "Every weight, tier threshold, gate and metric definition is published, so you can see why a token scored the way it did.",
-  },
+// Re-render with the board (the example card shows a stored score).
+export const revalidate = 3600;
+
+const POPULAR: [string, string][] = [
+  ["bitcoin", "BTC"],
+  ["ethereum", "ETH"],
+  ["solana", "SOL"],
+  ["aave", "AAVE"],
+  ["pepe", "PEPE"],
 ];
 
-const STEPS = [
-  ["Collect", "Market, revenue, on-chain, holder and developer data from DefiLlama, CoinGecko, Santiment, Coin Metrics, GoPlus, DexScreener, growthepie, Ethplorer, GitHub and Sourcify."],
-  ["Classify", "Each token is typed as DeFi, L1, monetary, memecoin or stablecoin, and judged on what matters for that type."],
-  ["Measure", "Ratios such as price to fees, FDV to market cap, unlock overhang and holder concentration."],
-  ["Score", "Each metric is ranked against same-class peers and weighted by domain. Hard red flags cap or zero the result."],
-  ["Tier", "The score maps to a tier from A to D, with a confidence and robustness reading."],
-];
-
-const CLASSES = [
-  ["DeFi protocol", "Fees, revenue, TVL and value accrual."],
-  ["L1 or platform", "Ecosystem TVL, adoption and developer activity."],
-  ["Monetary", "Scarcity and accumulation. No revenue expected."],
-  ["Memecoin", "Distribution, liquidity and social attention."],
-  ["Stablecoin", "Adoption and distribution, not price."],
-];
+// The token shown as a worked example under the hero.
+const EXAMPLE_ID = "aave";
 
 const POST = "https://x.com/ethplorer/status/2080368802261254331";
 
+const POINTS = [
+  { icon: ShieldAlert, title: "Red flags first",
+    body: "Honeypot contracts, mintable supply, no audit, big unlocks still to come, abandoned code. Any one of them caps the grade." },
+  { icon: Scale, title: "Compared fairly",
+    body: "Each token is graded against similar tokens, so Bitcoin is not marked down for having no revenue and a DeFi app is." },
+  { icon: ListChecks, title: "Every number shown",
+    body: "Revenue, supply, usage and where each figure came from. The method and weights are published." },
+];
+
+async function ExampleScore() {
+  const a = await serverApi.token(EXAMPLE_ID).catch(() => null);
+  if (!a?.resolved || !a.score) return null;
+  const s = a.score;
+  const flags = redFlags(a);
+  return (
+    <Link href={`/token/${EXAMPLE_ID}`} className="card group block max-w-2xl transition hover:border-brand/50"
+      data-track="cta" data-track-subject="home-example">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="text-xs uppercase tracking-wide text-muted">Example</div>
+          <div className="mt-1 text-lg font-semibold text-white group-hover:text-brand">
+            {a.resolved.name} <span className="font-normal text-muted">{a.resolved.symbol}</span>
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="text-3xl font-bold text-white">{fmt(s.final_score)}<span className="text-base font-normal text-muted">/100</span></div>
+          <TierBadge tier={s.tier} />
+        </div>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-white">{verdict(a)}</p>
+      {flags.length > 0 && (
+        <p className="mt-2 text-sm text-amber-200">Note: {flags[0]}.</p>
+      )}
+      <div className="mt-4"><DomainBars score={s} /></div>
+      <div className="mt-4 text-sm font-medium text-brand">See the full report</div>
+    </Link>
+  );
+}
+
 export default function Home() {
   return (
-    <div className="space-y-20 sm:space-y-24">
+    <div className="space-y-14 sm:space-y-20">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(appJsonLd()) }} />
 
       <section className="!mt-0 sm:pt-6">
         <h1 className="max-w-3xl text-[2.1rem] font-semibold leading-[1.1] text-white sm:text-[3.25rem]">
-          Score any crypto token on the fundamentals that matter for its type.
+          Check any crypto token before you trust it.
         </h1>
-        <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-          DYOR scores tokens on revenue, tokenomics and usage, and judges each one by its asset class, so Bitcoin is not
-          measured like a DeFi app. Every score shows its working.
+        <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
+          A free A to D grade on real fundamentals (revenue, supply, usage), compared with similar tokens. Red flags
+          called out, every number shown. No sign-up.
         </p>
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Link href="/analyze" className="btn" data-track="cta" data-track-subject="hero-analyze">Analyze a token</Link>
-          <Link href="/screener" className="btn-ghost" data-track="cta" data-track-subject="hero-screener">Open the screener</Link>
-          <a href="#pricing" data-track="join_now" data-track-subject="hero" className="inline-flex min-h-[2.5rem] items-center justify-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-[#04101b] transition hover:bg-emerald-400">
-            Join now
-          </a>
-          <Link href="/methodology" className="px-2 text-sm text-muted underline-offset-4 hover:text-white hover:underline" data-track="cta" data-track-subject="hero-methodology">How scoring works</Link>
-        </div>
+        <div className="mt-7"><HeroSearch popular={POPULAR} /></div>
+        <p className="mt-3 text-xs text-muted">A research tool, not financial advice.</p>
+      </section>
 
+      <section className="space-y-6">
+        <ExampleScore />
         {/* unsolicited public feedback on X from a source in the data stack */}
-        <figure className="mt-14 max-w-3xl border-l-2 border-brand pl-5">
-          <blockquote className="text-lg leading-relaxed text-white">
-            Nice work, and thanks for including{" "}
-            <a href={POST} target="_blank" rel="noopener noreferrer" className="text-brand hover:text-brand2">@ethplorer</a>{" "}
-            in the data stack. We tested four projects in DYOR and found its risk signals broadly aligned with our own
-            framework based on stablecoin reserves and the Printing-Press Index (PPI).
+        <figure className="max-w-2xl border-l-2 border-brand pl-4">
+          <blockquote className="text-sm leading-relaxed text-white sm:text-base">
+            &ldquo;We tested four projects in DYOR and found its risk signals broadly aligned with our own framework.&rdquo;
           </blockquote>
-          <figcaption className="mt-3 text-sm text-muted">
+          <figcaption className="mt-1.5 text-xs text-muted">
             <a href={POST} target="_blank" rel="noopener noreferrer" className="font-medium text-white hover:text-brand">Ethplorer</a>,
-            the Ethereum token explorer that supplies DYOR&apos;s holder data.{" "}
-            <a href={POST} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:text-white hover:underline">View the post on X</a>
+            the Ethereum token explorer, on X
           </figcaption>
         </figure>
       </section>
 
-      {/* independent primers (Coin Bureau, Bankless) */}
       <section>
-        <h2 className="section-title">Why fundamentals, why now</h2>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          How the market has changed, how to research a token properly, and where it may go in 2027. Independent videos, not
-          affiliated with DYOR.
-        </p>
-        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <VideoEmbed id="ymC44d3Godo" title="Crypto Has CHANGED (You Need To Know How)" by="Coin Bureau" />
-          <VideoEmbed id="JbnZ4AzZ2ik" title="How to Research Crypto Like a Pro in 2026" by="Coin Bureau" />
-          <VideoEmbed id="ftfKShZgCIo" title="The 6 Biggest Crypto Predictions for 2027" by="Bankless" />
+        <h2 className="section-title">What you get</h2>
+        <div className="mt-5 grid gap-x-10 md:grid-cols-3">
+          {POINTS.map((p) => (
+            <div key={p.title} className="flex gap-3 border-t border-edge py-4">
+              <p.icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" strokeWidth={1.75} aria-hidden />
+              <div>
+                <h3 className="font-semibold text-white">{p.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted">{p.body}</p>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
       <section>
-        <h2 className="section-title">What DYOR does</h2>
-        <div className="mt-6 grid gap-x-12 md:grid-cols-2">
-          {FEATURES.map((f) => (
-            <Link key={f.href} href={f.href} className="group flex gap-4 border-t border-edge py-5">
-              <f.icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" strokeWidth={1.75} aria-hidden />
-              <div>
-                <h3 className="font-semibold text-white group-hover:text-brand">{f.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted">{f.body}</p>
-              </div>
-            </Link>
-          ))}
-          <div className="flex gap-4 border-t border-edge py-5">
-            <Bot className="mt-0.5 h-5 w-5 shrink-0 text-brand" strokeWidth={1.75} aria-hidden />
-            <div className="min-w-0">
-            <h3 className="font-semibold text-white">For AI agents (MCP)</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted">
-              Claude, Cursor and other agents can call DYOR as tools through the hosted MCP server. Add it with one command:
+        <h2 className="section-title">Free to check. Pay for alerts and access.</h2>
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          <div className="card">
+            <div className="font-semibold text-white">Free</div>
+            <p className="mt-1 text-sm text-muted">Every grade, red flag and token page. No account.</p>
+          </div>
+          <div className="card border-brand/40">
+            <div className="flex items-center gap-2 font-semibold text-white"><Eye className="h-4 w-4 text-brand" aria-hidden />Pro, $7.99 a month</div>
+            <p className="mt-1 text-sm text-muted">Telegram alerts when a token you watch changes grade, trips a red flag or has a big unlock coming.</p>
+          </div>
+          <div className="card">
+            <div className="flex items-center gap-2 font-semibold text-white"><Bot className="h-4 w-4 text-brand" aria-hidden />API and AI assistants</div>
+            <p className="mt-1 text-sm text-muted">
+              Grades in your own tools, or in Claude and Cursor through the{" "}
+              <Link href="/api-mcp" className="text-brand hover:text-brand2">MCP server</Link>.
             </p>
-            <div className="mt-3 break-all rounded-lg border border-edge bg-panel px-3 py-2 font-mono text-xs text-white">claude mcp add --transport http dyor https://dyor.cryptoopsec.com/mcp</div>
-            <Link href="/api-mcp" className="mt-3 inline-block text-sm font-medium text-brand hover:text-brand2">API and MCP docs</Link>
-            </div>
           </div>
         </div>
+        <Link href="/pricing" className="mt-4 inline-block text-sm font-medium text-brand hover:text-brand2"
+          data-track="cta" data-track-subject="home-plans">Compare plans</Link>
       </section>
 
-      <Pricing />
-
-      <section>
-        <h2 className="section-title">How it works</h2>
-        <ol className="mt-6 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-5">
-          {STEPS.map(([h, b], i) => (
-            <li key={h} className="border-t border-edge py-5">
-              <div className="text-sm font-semibold text-white"><span className="tabular mr-2 text-brand">{i + 1}</span>{h}</div>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted">{b}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section>
-        <h2 className="section-title">Each token is judged by its class</h2>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          No protocol revenue is fatal for a DeFi app but expected for Bitcoin, so each class has its own scoring profile.
-        </p>
-        <dl className="mt-6 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-5">
-          {CLASSES.map(([label, desc]) => (
-            <div key={label} className="border-t border-edge py-4">
-              <dt className="font-semibold text-white">{label}</dt>
-              <dd className="mt-1 text-sm text-muted">{desc}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="grid gap-x-12 gap-y-8 md:grid-cols-3">
-        <div>
-          <ShieldAlert className="h-6 w-6 text-brand" strokeWidth={1.75} aria-hidden />
-          <h2 className="mt-3 text-lg font-semibold text-white">Hard disqualifiers</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Some flaws cannot be averaged away. Extreme FDV to market cap, no audit on record, an unverified or honeypot
-            contract, a live mint authority on a memecoin, or an abandoned project caps or zeroes the score. You can switch
-            the gate off to see the raw number.
-          </p>
-        </div>
-        <div>
-          <Gauge className="h-6 w-6 text-brand" strokeWidth={1.75} aria-hidden />
-          <h2 className="mt-3 text-lg font-semibold text-white">Confidence and robustness</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Every score says how complete its data is and whether the tier holds when the weights change, so a thin or
-            fragile result is labelled.
-          </p>
-        </div>
-        <div>
-          <LockOpen className="h-6 w-6 text-brand" strokeWidth={1.75} aria-hidden />
-          <h2 className="mt-3 text-lg font-semibold text-white">Free to use</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            The analyzer, screener, compare view and token pages are free, need no account, and show everyone the same
-            score. Paid <a href="#pricing" className="text-brand hover:text-brand2">plans</a> add API keys, agent access at
-            volume and the Tools page.
-          </p>
-        </div>
-      </section>
-
-      <section className="flex flex-col items-start gap-4 border-t border-edge pt-8 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="text-lg font-semibold text-white">Search any token by name, symbol or contract address.</div>
-          <div className="mt-1 text-sm text-muted">A research aid, not financial advice.</div>
-        </div>
-        <Link href="/analyze" className="btn whitespace-nowrap">Analyze a token</Link>
+      <section className="border-t border-edge pt-6 text-sm text-muted">
+        More tools: <Link href="/screener" className="text-brand hover:text-brand2">rank and filter every scored token</Link>,{" "}
+        <Link href="/compare" className="text-brand hover:text-brand2">compare tokens side by side</Link>,{" "}
+        <Link href="/narratives" className="text-brand hover:text-brand2">see which sectors are moving</Link>, or read{" "}
+        <Link href="/methodology" className="text-brand hover:text-brand2">how the grade works</Link>.
+        New to token research? <Link href="/learn" className="text-brand hover:text-brand2">Start with these videos</Link>.
       </section>
     </div>
   );

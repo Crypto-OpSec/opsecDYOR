@@ -123,8 +123,9 @@ def _counted(fn):
     def wrapper(*args, **kwargs):
         caller, live, refusal = _meter(fn.__name__, kwargs)
         _CALLER.set(caller)
+        kind = "mcpint" if caller is not None and caller.internal else "mcp"   # the operator's own calls apart
         if refusal:
-            telemetry.record("mcp", fn.__name__, False, 0.0)
+            telemetry.record(kind, fn.__name__, False, 0.0)
             return refusal
         started = _time.perf_counter()
         ok = False
@@ -135,7 +136,7 @@ def _counted(fn):
         finally:
             if caller is not None and live and not ok:
                 access.refund_live(caller, live)
-            telemetry.record("mcp", fn.__name__, ok, (_time.perf_counter() - started) * 1000)
+            telemetry.record(kind, fn.__name__, ok, (_time.perf_counter() - started) * 1000)
 
     return wrapper
 

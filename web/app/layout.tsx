@@ -64,6 +64,7 @@ const FOOTER_LINKS: [string, string][] = [
   ["/tools", "Portfolio, barbell, backtest"],
   ["/narratives", "Narrative rotation"],
   ["/methodology", "Methodology"],
+  ["/learn", "Learn: research videos"],
   ["/api-mcp", "API & MCP"],
   ["/pricing", "Plans"],
 ];

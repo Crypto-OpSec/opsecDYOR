@@ -59,6 +59,7 @@ class Caller:
     user_id: str | None = None
     plan: str = "free"
     surface: str = "api"              # api | mcp | web
+    internal: bool = False            # the operator's own key or address: counted apart in analytics
 
 
 class KeyRejected(Exception):
@@ -86,6 +87,12 @@ def client_ip(headers: Mapping[str, str], client_host: str | None) -> str:
 
 def is_ssr(headers: Mapping[str, str], client_host: str | None) -> bool:
     return not headers.get("x-forwarded-for") and client_host in ("127.0.0.1", "::1", None)
+
+
+def _internal_ip(headers: Mapping[str, str], client_host: str | None) -> bool:
+    """The caller's address is one of the operator's (DYOR_ANALYTICS_INTERNAL_IPS)."""
+    raw = get_settings().analytics_internal_ips
+    return bool(raw) and client_ip(headers, client_host) in {x.strip() for x in raw.split(",") if x.strip()}
 
 
 def _ip_subject(ip: str) -> str:
@@ -144,7 +151,7 @@ def resolve(headers: Mapping[str, str], query: Mapping[str, str], cookies: Mappi
             raise KeyRejected("this API key is not valid (revoked or mistyped); create one at https://accounts.cryptoopsec.com/account#keys")
         return Caller("key", str(info["bs"]), dict(info.get("limits") or {}), bool(info.get("exempt")),
                       key_id=str(info["key_id"]), user_id=str(info["user_id"]), plan=str(info.get("plan", "free")),
-                      surface=surface)
+                      surface=surface, internal=bool(info.get("internal")) or _internal_ip(headers, client_host))
     from dyor.api.auth import decode_token  # PyJWT and the JWKS client load only when needed
     auth = headers.get("authorization", "")
     token = auth[7:].strip() if auth.startswith("Bearer ") else cookies.get(get_settings().accounts_cookie)
@@ -159,7 +166,8 @@ def resolve(headers: Mapping[str, str], query: Mapping[str, str], cookies: Mappi
                           plan=str(c.get("plan", "free")), surface=surface)
         except Exception:
             pass  # expired or invalid: anonymous, like any visitor
-    return Caller("anon", _ip_subject(client_ip(headers, client_host)), dict(ANON_LIMITS), surface=surface)
+    return Caller("anon", _ip_subject(client_ip(headers, client_host)), dict(ANON_LIMITS), surface=surface,
+                  internal=_internal_ip(headers, client_host))
 
 
 # ---- charging ------------------------------------------------------------------------

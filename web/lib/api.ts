@@ -222,6 +222,8 @@ function penaltyParam(p?: boolean) {
 
 export const api = {
   search: (q: string) => get<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`),
+  /** A token's stored board analysis (no live collection); throws when it is not on the board. */
+  stored: (id: string) => get<Analysis>(`/api/token?id=${encodeURIComponent(id)}`),
   analyze: (q: string, peerMode = "stored", penalizeMissingCore?: boolean) =>
     get<Analysis>(
       `/api/analyze?q=${encodeURIComponent(q)}&peer_mode=${peerMode}${penaltyParam(penalizeMissingCore)}`),

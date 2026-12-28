@@ -111,8 +111,38 @@ def carry_forward(record: dict[str, Any], stored: dict[str, Any] | None,
         carried.append(feed)
     if carried:
         record["_feeds"] = feeds
-        record["_stale"] = {f: dates[f] for f in carried}
+        # merge: a record healed from several older runs keeps every feed's own date
+        record["_stale"] = {**(record.get("_stale") or {}), **{f: dates[f] for f in carried}}
     return carried
+
+
+def heal_from_history(records: list[dict[str, Any]], con: Any, *, max_runs: int = 8,
+                      skip_run: str | None = None) -> dict[str, list[str]]:
+    """Carry forward, for every feed that ERRORED in `records`, the newest good values
+    from the last `max_runs` stored runs (newest first). The previous run alone is not
+    enough: when a quota runs out for a whole month, last week's run errored too, and
+    the board kept showing "feed failed, treat as provisional" on every token.
+    `skip_run` leaves out a run (the one being healed in place). Returns {token: feeds}."""
+    from dyor.store import db
+
+    needy = [r for r in records if any(v == "error" for v in (r.get("_feeds") or {}).values())]
+    if not needy:
+        return {}
+    healed: dict[str, list[str]] = {}
+    history = [(rid, at) for rid, at in reversed(db.runs(con)) if rid != skip_run][:max_runs]
+    for run_id, at in history:
+        older = {r.get("token"): r for r in db.records_for_run(con, run_id)}
+        still = []
+        for rec in needy:
+            done = carry_forward(rec, older.get(rec.get("token")), str(at) if at else None)
+            if done:
+                healed.setdefault(rec["token"], []).extend(done)
+            if any(v == "error" for v in (rec.get("_feeds") or {}).values()):
+                still.append(rec)
+        needy = still
+        if not needy:
+            break
+    return healed
 
 
 def domains_for_feeds(feeds: list[str], feature_spec: dict[str, list[tuple[str, bool]]]) -> list[str]:

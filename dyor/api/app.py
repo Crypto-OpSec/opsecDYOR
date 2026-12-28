@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hmac
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -56,6 +57,9 @@ async def _count_calls(request: Request, call_next):
         route = request.scope.get("route")
         name = f"{request.method} {getattr(route, 'path', None) or 'unmatched'}"
         kind = telemetry.classify_request(request.headers, request.client.host if request.client else None)
+        caller = getattr(request.state, "caller", None)
+        if caller is not None and caller.internal and kind != "ssr":
+            kind += "int"       # the operator's own calls: apiint / webint, left out of usage figures
         telemetry.record(kind, name, ok, (time.perf_counter() - started) * 1000)
 
 
@@ -66,9 +70,30 @@ _install_log_redaction()
 _UNMETERED = {"/api/health", "/api/me"}
 
 
+def _analyze_key(q: str, peer_mode: str, penalize: bool | None, apply_gates: bool) -> str:
+    from dyor import analyze_cache
+    return analyze_cache.key_for(q, peer_mode, penalize, apply_gates)
+
+
+def _analyze_key_from(params) -> str | None:
+    """The cache key of an /api/analyze request, from its raw query parameters."""
+    q = (params.get("q") or "").strip()
+    if not q:
+        return None
+    pen = params.get("penalize_missing_core")
+    penalize = None if pen is None else pen.lower() in ("1", "true", "yes", "on")
+    gates = (params.get("apply_gates") or "true").lower() not in ("0", "false", "no", "off")
+    return _analyze_key(q, params.get("peer_mode") or "class", penalize, gates)
+
+
 def _live_cost(request: Request) -> int:
     path = request.url.path
-    if path in ("/api/analyze", "/api/memo"):
+    if path == "/api/analyze":
+        # a result served from the cache costs nothing upstream, so it uses no allowance
+        from dyor import analyze_cache
+        key = _analyze_key_from(request.query_params)
+        return 0 if key and analyze_cache.has(key) else 1
+    if path == "/api/memo":
         return 1
     if path == "/api/portfolio":
         return min(10, len([t for t in request.query_params.get("tokens", "").split(",") if t.strip()]))
@@ -402,18 +427,38 @@ def analyze(
     `persist=True` refreshes the token IN PLACE in the saved universe when it is
     already on the board (live self-heal); it never adds tokens to the public
     screener."""
+    from dyor import analyze_cache
     from dyor.analyze import AnalysisBusy, analyze_token
 
-    try:
-        res = analyze_token(q, peer_mode=peer_mode,
-                            penalize_missing_core=penalize_missing_core, apply_gates=apply_gates,
-                            persist=True)
-    except AnalysisBusy as exc:
-        raise HTTPException(status_code=503, detail=str(exc),
-                            headers={"Retry-After": "20"}) from exc
-    if res.resolved is None:
+    key = _analyze_key(q, peer_mode, penalize_missing_core, apply_gates)
+    outcome: dict[str, Any] = {}
+
+    def compute() -> dict[str, Any] | None:
+        try:
+            res = analyze_token(q, peer_mode=peer_mode,
+                                penalize_missing_core=penalize_missing_core, apply_gates=apply_gates,
+                                persist=True)
+        except AnalysisBusy as exc:
+            outcome["busy"] = exc
+            return None
+        if res.resolved is None:
+            outcome["unresolved"] = True
+            return None
+        body = analyze_to_dict(res)
+        body["analyzed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        if res.ok:   # only a scored result is worth repeating; a partial one is retried
+            keys = [key, _analyze_key(res.resolved.gecko_id, peer_mode, penalize_missing_core, apply_gates)]
+            analyze_cache.put(keys, body)
+        return body
+
+    body, cached = analyze_cache.single_flight(key, compute)
+    if "busy" in outcome:
+        raise HTTPException(status_code=503, detail=str(outcome["busy"]),
+                            headers={"Retry-After": "20"}) from outcome["busy"]
+    if body is None:
         raise HTTPException(status_code=404, detail=f"could not resolve '{q}'")
-    return analyze_to_dict(res)
+    body["cached"] = cached
+    return body
 
 
 @app.get("/api/screener")

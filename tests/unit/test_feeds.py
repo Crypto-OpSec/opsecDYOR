@@ -125,3 +125,32 @@ def test_mcp_instructions_and_methodology_state_the_scale():
     m = mcp_server.methodology()
     assert m["scale"] == 100 and m["class_weights"]["l1"]["fundamental"] == pytest.approx(0.18)
     assert m["tiers"][0]["min"] in (80, 80.0)
+
+
+def test_heal_from_history_reaches_past_a_run_that_also_failed():
+    """A quota spent for a month fails the feed two runs in a row: the newest GOOD values
+    (two runs back) are carried, marked stale and dated; tokens with nothing to carry are left."""
+    import json
+    from datetime import datetime, timezone
+
+    from dyor.feeds import FEED_FIELDS, heal_from_history
+    from dyor.store import db
+
+    field = FEED_FIELDS["santiment"][0]
+    con = db.connect(":memory:")
+
+    def put(run_id, day, rec):
+        con.execute("INSERT INTO token_records VALUES (?, ?, ?, ?)",
+                    [run_id, datetime(2026, 12, day, tzinfo=timezone.utc), rec["token"], json.dumps(rec)])
+
+    put("r1", 13, {"token": "aave", field: 42.0, "_feeds": {"santiment": "ok"}})
+    put("r2", 20, {"token": "aave", "_feeds": {"santiment": "error"}})
+    fresh = [{"token": "aave", "_feeds": {"santiment": "error", "coingecko": "ok"}},
+             {"token": "newcoin", "_feeds": {"santiment": "error"}}]
+    healed = heal_from_history(fresh, con)
+    assert healed == {"aave": ["santiment"]}
+    assert fresh[0][field] == 42.0
+    assert fresh[0]["_feeds"]["santiment"] == "stale"
+    assert fresh[0]["_stale"]["santiment"].startswith("2026-12-13")
+    assert fresh[1]["_feeds"]["santiment"] == "error"
+    con.close()

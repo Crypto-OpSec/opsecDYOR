@@ -12,8 +12,22 @@ function optedOut(): boolean {
   return n.globalPrivacyControl === true || n.doNotTrack === "1" || n.msDoNotTrack === "1" || (window as unknown as { doNotTrack?: string }).doNotTrack === "1";
 }
 
+// The operator's own browser: visiting any page with ?internal=1 marks it (and ?internal=0
+// clears it), so its visits are kept out of the funnel counts. Stored locally, never sent
+// anywhere except as this one flag on the beacon.
+const INTERNAL_KEY = "dyor:internal";
+function internal(): boolean {
+  try {
+    const flag = new URLSearchParams(window.location.search).get("internal");
+    if (flag === "1") localStorage.setItem(INTERNAL_KEY, "1");
+    if (flag === "0") localStorage.removeItem(INTERNAL_KEY);
+    return localStorage.getItem(INTERNAL_KEY) === "1";
+  } catch { return false; }
+}
+
 function send(payload: Record<string, unknown>) {
   if (optedOut()) return;
+  if (internal()) payload = { ...payload, i: 1 };
   const body = JSON.stringify(payload);
   try {
     // text/plain keeps it a simple request (no preflight); sendBeacon survives page unloads.
@@ -22,9 +36,10 @@ function send(payload: Record<string, unknown>) {
   fetch(ENDPOINT, { method: "POST", body, keepalive: true, credentials: "include", headers: { "Content-Type": "text/plain" } }).catch(() => undefined);
 }
 
-/** A feature action: name is a short slug (analyze_run, share, tool_run...), subject what it was about. */
-export function track(name: string, subject?: string | null) {
-  send({ k: "event", n: name, s: subject || undefined, p: window.location.pathname });
+/** A feature action: name is a short slug (analyze_run, share, tool_run...), subject what it was
+ *  about, value one number that goes with it (time to a rendered score, in ms). */
+export function track(name: string, subject?: string | null, value?: number) {
+  send({ k: "event", n: name, s: subject || undefined, p: window.location.pathname, v: value });
 }
 
 let firstView = true;
