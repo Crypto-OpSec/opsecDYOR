@@ -25,6 +25,7 @@ from dyor.app.copy import (
     tier_color,
 )
 from dyor.config import load_config
+from dyor.ingestion.treasury import ten_year
 from dyor.pipeline import FEATURE_SPEC, score_universe
 from dyor.sample_data import SAMPLE_UNIVERSE
 
@@ -656,7 +657,7 @@ def main() -> None:
         )
         st.divider()
         cfg = load_config()
-        st.caption(f"10Y treasury hurdle **{cfg['reference']['treasury_10y_yield_pct']}%** "
+        st.caption(f"10Y treasury hurdle **{ten_year(cfg)['pct']}%** "
                    f"· normalization **{cfg['scoring']['normalization']}**")
 
     router = {

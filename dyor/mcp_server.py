@@ -22,6 +22,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 
+from dyor.ingestion.treasury import live_reference
 from dyor.api.serialize import (
     analyze_to_dict,
     class_to_dict,
@@ -381,7 +382,7 @@ def methodology() -> dict[str, Any]:
         "class_weights": {name: class_to_dict(name)["weights"] for name in LABELS},
         "tiers": [{**t, "min": display(t["min"], 0)} for t in cfg["scoring"]["tiers"]],
         "gates": rule_activity(cfg),  # each with active_on_open_data
-        "reference": cfg["reference"],
+        "reference": live_reference(cfg),
         "domains": {k: {"label": v[0], "description": v[1]} for k, v in DOMAIN_META.items()},
         "glossary": [{"key": k, "label": v[0], "meaning": v[1], "direction": v[2]}
                      for k, v in FEATURE_META.items()],

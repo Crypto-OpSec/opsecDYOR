@@ -740,6 +740,7 @@ def classes() -> dict[str, Any]:
 
 @app.get("/api/methodology")
 def methodology() -> dict[str, Any]:
+    from dyor.ingestion.treasury import live_reference
     from dyor.scoring.composite import SCORE_SCALE, display
 
     cfg = load_config()
@@ -754,7 +755,7 @@ def methodology() -> dict[str, Any]:
         # without a keyed source, and a "transparent" methodology should say so
         "gating": {name: {**rule, **({"cap": display(rule["cap"], 0)} if rule.get("cap") is not None else {})}
                    for name, rule in rule_activity(cfg).items()},
-        "reference": cfg["reference"],
+        "reference": live_reference(cfg),
         "domains": {k: {"label": v[0], "description": v[1]} for k, v in DOMAIN_META.items()},
         "glossary": [{"key": k, "label": v[0], "meaning": v[1], "direction": v[2]}
                      for k, v in FEATURE_META.items()],

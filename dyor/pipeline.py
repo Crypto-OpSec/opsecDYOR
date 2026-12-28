@@ -174,7 +174,9 @@ def _advisories(rec: dict, cfg: dict) -> list[str]:
     # Treasury hurdle: a token paying a real yield below the risk-free 10Y is
     # structurally less attractive to institutional capital. No-yield tokens
     # aren't flagged — they're simply not competing on yield.
-    hurdle = cfg["reference"]["treasury_10y_yield_pct"] / 100.0
+    from dyor.ingestion.treasury import ten_year
+
+    hurdle = ten_year(cfg)["pct"] / 100.0
     ry = rec.get("real_yield")
     if ry is not None and 0 < ry < hurdle:
         out.append(f"real yield {ry:.1%} below {hurdle:.1%} treasury hurdle")
