@@ -15,6 +15,7 @@ const LINKS: [string, string][] = [
   ["/tools", "Tools"],
   ["/narratives", "Narratives"],
   ["/methodology", "Methodology"],
+  ["/learn", "Learn"],
   ["/api-mcp", "API & MCP"],
 ];
 
