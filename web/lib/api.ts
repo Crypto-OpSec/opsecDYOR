@@ -187,6 +187,14 @@ export const serverApi = {
   token: (id: string, revalidate: number | false = 3600) =>
     serverGet<Analysis>(`/api/token?id=${encodeURIComponent(id)}`, revalidate),
   methodology: (revalidate: number | false = 3600) => serverGet<Methodology>("/api/methodology", revalidate),
+  status: (revalidate: number | false = 300) => serverGet<BoardStatus>("/api/status", revalidate),
+  backtest: (revalidate: number | false = 3600) => serverGet<BacktestResult>("/api/backtest", revalidate),
+};
+
+export type FeedCounts = { ok: number; empty: number; error: number; off: number; stale: number; oldest_stale: string | null };
+export type BoardStatus = {
+  run_id: string | null; run_started: string | null; last_update: string | null; tokens: number; runs: number;
+  next_refresh: string; cadence: string; feeds: Record<string, FeedCounts>;
 };
 
 export type GateRule = { action: string; cap?: number; threshold?: number; active_on_open_data: boolean };
@@ -314,5 +322,6 @@ export type BarbellResult = {
 export type BacktestResult = {
   samples: number; tokens?: number; note: string;
   locked?: boolean; tiers?: string[]; upgrade?: string;
-  by_tier?: Record<string, { n: number; avg_return: number; win_rate: number }>;
+  by_tier?: Record<string, { n: number; avg_return: number; win_rate: number; avg_vs_board?: number; beat_board?: number }>;
+  runs?: number; since?: string | null; priced_tokens?: number;
 };

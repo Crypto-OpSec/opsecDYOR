@@ -233,3 +233,18 @@ def test_tokens_detail_and_compare_payloads():
     assert all(t["peers"] == [] and t["explain"]["features"] and t["summary"] for t in cmp_["tokens"])
     assert client.get("/api/compare", params={"ids": "", "source": "sample"}).status_code == 422
     assert client.get("/api/compare", params={"ids": "a,../b", "source": "sample"}).status_code == 422
+
+
+def test_next_refresh_is_the_coming_sunday_0307_utc():
+    from datetime import datetime, timezone
+    from dyor.api.app import _next_refresh
+    assert _next_refresh(datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc)) == "2027-01-03T03:07+00:00"   # Monday
+    assert _next_refresh(datetime(2027, 1, 3, 3, 0, tzinfo=timezone.utc)) == "2027-01-03T03:07+00:00"     # Sunday, before
+    assert _next_refresh(datetime(2027, 1, 3, 3, 8, tzinfo=timezone.utc)) == "2027-01-10T03:07+00:00"     # Sunday, after
+
+
+def test_status_reports_board_freshness():
+    r = client.get("/api/status")
+    assert r.status_code == 200
+    body = r.json()
+    assert {"run_id", "last_update", "tokens", "next_refresh", "feeds"} <= set(body)

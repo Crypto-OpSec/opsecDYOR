@@ -42,7 +42,7 @@ def test_connection_is_read_only_and_closed_before_scoring(monkeypatch):
     assert log[0] == "connect(read_only=True)"
     assert log.index("close") < log.index("score")
     assert len(samples) == 4 and version == "run-1,run-2"
-    assert samples[0] == ("B", "aave", 100.0)
+    assert samples[0] == ("B", "aave", 100.0, "run-1")
 
 
 def test_backtest_uses_cache_within_ttl(monkeypatch):
@@ -66,3 +66,23 @@ def test_backtest_uses_cache_within_ttl(monkeypatch):
     assert calls["n"] == 1 and second is first
     assert first["by_tier"]["A"]["avg_return"] == 0.1 and first["by_tier"]["A"]["win_rate"] == 1.0
     bt._CACHE.clear()
+
+
+def test_tiers_are_also_measured_against_their_own_run(monkeypatch):
+    bt._CACHE.clear()
+    samples = [("A", "a", 100.0, "20261101T000000Z"), ("D", "d", 100.0, "20261101T000000Z"),
+               ("A", "a", 50.0, "20261201T000000Z"), ("D", "d", 50.0, "20261201T000000Z")]
+    monkeypatch.setattr(bt, "_load_samples", lambda config: (samples, "v"))
+
+    class _CG:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def markets(self, tokens): return [{"id": "a", "current_price": 90.0}, {"id": "d", "current_price": 70.0}]
+    monkeypatch.setattr("dyor.ingestion.coingecko.CoinGeckoClient", _CG)
+    out = bt.backtest(use_cache=False)
+    a, d = out["by_tier"]["A"], out["by_tier"]["D"]
+    # run 1: A -10%, D -30%, median -20%; run 2: A +80%, D +40%, median +60%
+    assert (a["avg_vs_board"], a["beat_board"]) == (0.15, 1.0)
+    assert (d["avg_vs_board"], d["beat_board"]) == (-0.15, 0.0)
+    assert out["runs"] == 2 and out["since"] == "2026-11-01"

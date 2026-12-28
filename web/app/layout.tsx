@@ -64,9 +64,12 @@ const FOOTER_LINKS: [string, string][] = [
   ["/tools", "Portfolio, barbell, backtest"],
   ["/narratives", "Narrative rotation"],
   ["/methodology", "Methodology"],
+  ["/status", "Data status"],
   ["/learn", "Learn: research videos"],
   ["/api-mcp", "API & MCP"],
   ["/pricing", "Plans"],
+  ["/changelog", "Changelog"],
+  ["/about", "About"],
 ];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

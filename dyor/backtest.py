@@ -10,6 +10,7 @@ deliverable; it compounds as runs accumulate (schedule `dyor refresh`).
 from __future__ import annotations
 
 import math
+import statistics
 from collections import defaultdict
 from typing import Any
 
@@ -24,8 +25,13 @@ _CACHE_LOCK = threading.Lock()
 CACHE_TTL_SEC = 600
 
 
-def _load_samples(config: dict | None) -> tuple[list[tuple[str, str, float]], str]:
-    """(tier letter, token, entry price) for every record of every persisted run, plus a version key.
+def run_date(run_id: str) -> str | None:
+    """A run id (20261227T033915493108Z) as a date, 2026-12-27."""
+    return f"{run_id[:4]}-{run_id[4:6]}-{run_id[6:8]}" if len(run_id) >= 8 and run_id[:8].isdigit() else None
+
+
+def _load_samples(config: dict | None) -> tuple[list[tuple[str, str, float, str]], str]:
+    """(tier letter, token, entry price, run id) for every record of every persisted run, plus a version key.
 
     The database connection is read-only and is CLOSED before any scoring happens:
     scoring opens its own read-only connections for the reference anchor, and DuckDB
@@ -43,15 +49,15 @@ def _load_samples(config: dict | None) -> tuple[list[tuple[str, str, float]], st
     finally:
         con.close()
 
-    samples: list[tuple[str, str, float]] = []
-    for _run_id, recs in runs:
+    samples: list[tuple[str, str, float, str]] = []
+    for run_id, recs in runs:
         results = {r.token: r for r in score_universe(recs, config)}
         for rec in recs:
             tok = rec.get("token")
             res = results.get(tok)
             entry = (rec.get("_market") or {}).get("price")
             if res and entry and not math.isnan(res.final_score):
-                samples.append((res.tier.strip()[:1], tok, entry))
+                samples.append((res.tier.strip()[:1], tok, entry, run_id))
     version = ",".join(run_id for run_id, _ in runs)
     return samples, version
 
@@ -70,7 +76,7 @@ def backtest(config: dict | None = None, *, use_cache: bool = True) -> dict[str,
     if not samples:
         return {"samples": 0, "note": "no persisted runs with prices yet; run `dyor collect --persist` over time"}
 
-    tokens = sorted({t for _, t, _ in samples})
+    tokens = sorted({s[1] for s in samples})
     current: dict[str, float | None] = {}
     price_errors: list[str] = []
     with CoinGeckoClient(config, use_cache=use_cache) as cg:
@@ -88,27 +94,46 @@ def backtest(config: dict | None = None, *, use_cache: bool = True) -> dict[str,
             "price_errors": price_errors[:3],
         }
 
-    by_tier: dict[str, list[float]] = defaultdict(list)
-    for letter, tok, entry in samples:
+    # Each return is also measured against its own run: the market's direction over the window
+    # then drops out, and what is left is whether a tier did better than the board. avg_vs_board
+    # is against the run's average (so the tiers net out near zero); beat_board against its median.
+    rows: list[tuple[str, float, str]] = []
+    by_run: dict[str, list[float]] = defaultdict(list)
+    for letter, tok, entry, *rest in samples:
         cur = current.get(tok)
         if cur and entry:
-            by_tier[letter].append((cur - entry) / entry)
+            r = (cur - entry) / entry
+            run = rest[0] if rest else ""
+            rows.append((letter, r, run))
+            by_run[run].append(r)
+    mean = {run: sum(rs) / len(rs) for run, rs in by_run.items()}
+    median = {run: statistics.median(rs) for run, rs in by_run.items()}
+
+    by_tier: dict[str, list[tuple[float, float, bool]]] = defaultdict(list)
+    for letter, r, run in rows:
+        by_tier[letter].append((r, r - mean[run], r > median[run]))
 
     out: dict[str, Any] = {}
     for letter in "ABCD":
-        rs = by_tier.get(letter, [])
-        if rs:
+        xs = by_tier.get(letter, [])
+        if xs:
+            n = len(xs)
             out[letter] = {
-                "n": len(rs),
-                "avg_return": round(sum(rs) / len(rs), 4),
-                "win_rate": round(sum(1 for r in rs if r > 0) / len(rs), 3),
+                "n": n,
+                "avg_return": round(sum(x[0] for x in xs) / n, 4),
+                "win_rate": round(sum(1 for x in xs if x[0] > 0) / n, 3),
+                "avg_vs_board": round(sum(x[1] for x in xs) / n, 4),
+                "beat_board": round(sum(1 for x in xs if x[2]) / n, 3),
             }
+    dates = sorted(d for d in (run_date(run) for run in by_run) if d)
     priced = sum(1 for t in tokens if current.get(t))
     result: dict[str, Any] = {
         "samples": len(samples),
         "tokens": len(tokens),
         "priced_tokens": priced,
         "by_tier": out,
+        "runs": len(by_run),
+        "since": dates[0] if dates else None,
         "note": "forward return from each persisted run's entry price to now; "
                 "short history = noisy. Schedule `dyor refresh` to accumulate signal."
                 + (f" {len(tokens) - priced} token(s) had no current price this time." if priced < len(tokens) else ""),

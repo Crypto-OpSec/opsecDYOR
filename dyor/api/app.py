@@ -223,6 +223,50 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "dyor"}
 
 
+# The weekly board run (deploy/dyor-refresh, cron "7 3 * * 0"): Sundays 03:07 UTC.
+REFRESH_WEEKDAY, REFRESH_HOUR, REFRESH_MINUTE = 6, 3, 7
+
+
+def _next_refresh(now: Any = None) -> str:
+    from datetime import datetime, timedelta, timezone
+    now = now or datetime.now(timezone.utc)
+    at = now.replace(hour=REFRESH_HOUR, minute=REFRESH_MINUTE, second=0, microsecond=0)
+    at += timedelta(days=(REFRESH_WEEKDAY - now.weekday()) % 7)
+    if at <= now:
+        at += timedelta(days=7)
+    return at.isoformat(timespec="minutes")
+
+
+@app.get("/api/status")
+def status() -> dict[str, Any]:
+    """Data freshness for the public status page: the board's last run, when the next one is
+    due, and how each data feed did for the tokens on it (stale = last good values carried)."""
+    from dyor.store import db
+
+    con = db.connect(read_only=True)
+    try:
+        meta = db.latest_run_meta(con)
+        records = db.latest_records(con) if meta else []
+        run_count = len(db.runs(con)) if meta else 0
+    finally:
+        con.close()
+    feeds: dict[str, dict[str, Any]] = {}
+    for rec in records:
+        stale = rec.get("_stale") or {}
+        for feed, state in (rec.get("_feeds") or {}).items():
+            f = feeds.setdefault(feed, {"ok": 0, "empty": 0, "error": 0, "off": 0, "stale": 0, "oldest_stale": None})
+            if state in f:
+                f[state] += 1
+            if state == "stale" and stale.get(feed):
+                d = str(stale[feed])[:10]
+                f["oldest_stale"] = min(f["oldest_stale"] or d, d)
+    run_id, started, updated = meta if meta else (None, None, None)
+    return {"run_id": run_id, "run_started": str(started) if started else None,
+            "last_update": str(updated) if updated else None, "tokens": len(records), "runs": run_count,
+            "next_refresh": _next_refresh(), "cadence": "weekly, Sundays 03:07 UTC; a token analysed live is updated in place",
+            "feeds": dict(sorted(feeds.items()))}
+
+
 # --- the stored board as pages: /api/tokens and /api/token ----------------------------
 # The web app server-renders /tokens and /token/<id> (and their Open Graph
 # images and the sitemap) from these, so a crawler gets a full, current token
