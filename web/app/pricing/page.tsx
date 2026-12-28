@@ -13,7 +13,9 @@ export const metadata: Metadata = pageMeta({
 
 const FAQ = [
   { q: "Is DYOR still free?",
-    a: "Yes. The analyzer, screener, compare view and every token page are free, need no account, and stay that way. Free includes 10 live analyses a day and 25 API or MCP calls a day." },
+    a: "Yes. The analyzer, screener, compare view and every token page are free, need no account, and stay that way. Free includes 10 live analyses a day and, with a free account, 50 API or MCP calls a day of your own." },
+  { q: "What happens when I hit a limit?",
+    a: "Nothing breaks: the call says which limit you reached and when it resets (daily limits at 00:00 UTC, monthly on the 1st). On Watch or Team you can add 1,000 more API and MCP calls for $0.99 from your account page; they never expire and are used only once the plan's own allowance runs out." },
   { q: "What do the paid tiers add?",
     a: "Alerts and depth rather than a different score: watchlist alerts in Telegram (a message when a watched token changes tier, picks up a gate flag, moves sharply in score, or has a large unlock coming; webhooks too), API keys with a monthly quota, keyed access to the hosted MCP server for AI agents, the full Tools page, and deeper data such as score history and the unlock calendar. Team adds seats and sends alerts to your team's Telegram group; Enterprise is a custom quota with an SLA." },
   { q: "How do Telegram alerts work?",

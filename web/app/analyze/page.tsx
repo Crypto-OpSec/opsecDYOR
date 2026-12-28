@@ -3,7 +3,8 @@ import { track } from "@/lib/analytics";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { api, type Analysis, type Candidate, type SearchResult } from "@/lib/api";
+import { ApiError, api, type Analysis, type Candidate, type LimitInfo, type SearchResult } from "@/lib/api";
+import LimitNotice from "@/components/LimitNotice";
 import CoinPicker from "@/components/CoinPicker";
 import { Spinner, fmtUsd } from "@/components/ui";
 import GatedTokenReport from "@/components/GatedTokenReport";
@@ -62,6 +63,7 @@ function AnalyzeInner() {
   const [penalize, setPenalize] = useStickyState("analyze:penalize", true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useStickyState<string | null>("analyze:error", null);
+  const [limitHit, setLimitHit] = useStickyState<LimitInfo | null>("analyze:limit", null);
   const [result, setResult] = useStickyState<Analysis | null>("analyze:result", null);
   const [memo, setMemo] = useStickyState<string | null>("analyze:memo", null);
   const [lastQ, setLastQ] = useStickyState<string | null>("analyze:lastQ", null);
@@ -102,6 +104,7 @@ function AnalyzeInner() {
     setBusyQ(qq);
     setBusyCand(opts.cand ?? null);
     setError(null);
+    setLimitHit(null);
     setResult(null);
     setMemo(null);
 
@@ -120,12 +123,17 @@ function AnalyzeInner() {
     try {
       showResult(await api.analyze(qq, peerMode, penalize), qq, started);
     } catch (err: any) {
-      setError(err.message ?? "Analysis failed");
-      track("result_failed", qq);
+      if (err instanceof ApiError && err.limit) {
+        setLimitHit(err.limit);
+        track("limit_hit", err.limit.bucket);
+      } else {
+        setError(err.message ?? "Analysis failed");
+        track("result_failed", qq);
+      }
     } finally {
       setLoading(false);
     }
-  }, [peerMode, penalize, showResult, setError, setResult, setMemo]);
+  }, [peerMode, penalize, showResult, setError, setLimitHit, setResult, setMemo]);
 
   // A name or ticker that several coins share opens the picker; one match (or an
   // address, or a failed search) analyzes straight away.
@@ -192,7 +200,8 @@ function AnalyzeInner() {
       const d = await api.memo(result.resolved.gecko_id, peerMode);
       setMemo(d.memo);
     } catch (err: any) {
-      setMemo("Could not generate memo: " + err.message);
+      if (err instanceof ApiError && err.limit) setLimitHit(err.limit);
+      else setMemo("Could not generate memo: " + err.message);
     } finally {
       setMemoLoading(false);
     }
@@ -290,6 +299,7 @@ function AnalyzeInner() {
           )}
         </div>
       )}
+      {limitHit && <LimitNotice info={limitHit} />}
       {error && (
         <div className="card border-rose-500/30 bg-rose-500/10 text-rose-200">
           Could not check <b>{busyQ || q}</b>: {error}

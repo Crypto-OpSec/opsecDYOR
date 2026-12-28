@@ -206,11 +206,19 @@ export type Methodology = {
   class_labels: Record<string, { label: string; description: string }>;
 };
 
+/** A plan limit was hit: what happened, and the one next step (sign up, Watch, or a call pack). */
+export type LimitInfo = { bucket: string; limit: number; resets_at: string; pitch: string; action: string; action_url: string };
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly limit: LimitInfo | null = null) { super(message); }
+}
+
 async function req<T>(path: string, method = "GET"): Promise<T> {
   const r = await fetch(`${API}${path}`, { method, cache: "no-store" });
   if (!r.ok) {
     const e = await r.json().catch(() => ({ detail: r.statusText }));
-    throw new Error(e.detail || `HTTP ${r.status}`);
+    const limit = r.status === 429 && e.action_url ? (e as LimitInfo) : null;
+    throw new ApiError(e.detail || e.error || `HTTP ${r.status}`, r.status, limit);
   }
   return r.json();
 }

@@ -5,8 +5,9 @@ Counters are keyed by (subject, bucket, period):
   subject  the billing subject from accounts: ``u:<user id>``, ``t:<team id>``, or
            ``ip:<hash>`` for anonymous callers; ``k:<key id>`` mirrors per-key totals
   bucket   ``live`` (fresh analyses), ``calls_d`` (API/MCP calls per day),
-           ``calls_m`` (API/MCP calls per month)
-  period   ``YYYY-MM-DD`` for daily buckets, ``YYYY-MM`` for monthly, all UTC
+           ``calls_m`` (API/MCP calls per month), ``credits`` (bought call packs used)
+  period   ``YYYY-MM-DD`` for daily buckets, ``YYYY-MM`` for monthly, all UTC;
+           ``all`` for credits, which never expire
 
 ``charge`` checks every limit first and only then increments, inside one
 ``BEGIN IMMEDIATE`` transaction, so a burst across both processes cannot overshoot.
@@ -64,13 +65,19 @@ class Refusal:
     resets_at: str
 
 
+CALL_BUCKETS = ("calls_m", "calls_d")
+
+
 def charge(subject: str, costs: dict[str, tuple[int, int | None]], *, key_id: str | None = None,
-           enforce: bool = True, now: datetime | None = None) -> Refusal | None:
+           enforce: bool = True, credits: tuple[str, int] | None = None, now: datetime | None = None) -> Refusal | None:
     """Count ``costs`` ({bucket: (amount, limit or None)}) against ``subject``.
 
     Returns a Refusal (and counts nothing) when any limited bucket would go over;
     otherwise increments every bucket and returns None. ``enforce=False`` (exempt
     accounts) always counts and never refuses.
+
+    ``credits`` is (credit subject, calls bought in all): a call over the plan's
+    allowance is paid from bought call packs while any are left.
     """
     costs = {b: c for b, c in costs.items() if c[0] > 0}
     if not costs:
@@ -82,6 +89,7 @@ def charge(subject: str, costs: dict[str, tuple[int, int | None]], *, key_id: st
         con = _conn()
         con.execute("begin immediate")
         try:
+            from_credits = 0
             if enforce:
                 for bucket, (amount, limit) in costs.items():
                     if limit is None:
@@ -91,6 +99,10 @@ def charge(subject: str, costs: dict[str, tuple[int, int | None]], *, key_id: st
                                       (subject, bucket, period)).fetchone()
                     used = row[0] if row else 0
                     if used + amount > limit:
+                        if bucket in CALL_BUCKETS and credits and not from_credits \
+                                and _credits_used(con, credits[0]) + amount <= credits[1]:
+                            from_credits = amount
+                            continue
                         con.execute("rollback")
                         return Refusal(bucket, limit, used, resets.isoformat(timespec="seconds"))
             for bucket, (amount, _limit) in costs.items():
@@ -99,11 +111,26 @@ def charge(subject: str, costs: dict[str, tuple[int, int | None]], *, key_id: st
                     con.execute("""insert into usage (subject, bucket, period, n, updated_at) values (?, ?, ?, ?, ?)
                                    on conflict (subject, bucket, period) do update set n = n + excluded.n, updated_at = excluded.updated_at""",
                                 (subj, bucket, period, amount, stamp))
+            if from_credits and credits:
+                con.execute("""insert into usage (subject, bucket, period, n, updated_at) values (?, 'credits', 'all', ?, ?)
+                               on conflict (subject, bucket, period) do update set n = n + excluded.n, updated_at = excluded.updated_at""",
+                            (credits[0], from_credits, stamp))
             con.execute("commit")
             return None
         except Exception:
             con.execute("rollback")
             raise
+
+
+def _credits_used(con: sqlite3.Connection, credit_subject: str) -> int:
+    row = con.execute("select n from usage where subject=? and bucket='credits' and period='all'", (credit_subject,)).fetchone()
+    return row[0] if row else 0
+
+
+def credits_used(credit_subject: str) -> int:
+    """Bought calls used so far by the account that bought them."""
+    with _lock:
+        return _credits_used(_conn(), credit_subject)
 
 
 def snapshot(subject: str, now: datetime | None = None) -> dict[str, int]:

@@ -209,7 +209,7 @@ export default function ApiMcpPage() {
         <ul className="mt-3 list-disc space-y-1 pl-4 text-sm text-muted">
           <li>Endpoint: <code className="text-sky-300">{MCP_URL}</code> (streamable-http). Cursor, Claude Desktop &ldquo;Connectors&rdquo;, and other URL-based clients can use it directly.</li>
           <li>Tools resolve tokens cross-chain and collect live data on first call, so the first request can take a few seconds.</li>
-          <li>Read-only research surface. Without a key it works at the free allowance (25 calls a day per network, 10 of them live analyses). Connectors such as claude.ai share their provider&apos;s network, so use a key there.</li>
+          <li>Read-only research surface. Without a key it works at a shared allowance of 25 calls a day per network, 10 of them live analyses. Connectors such as claude.ai share their provider&apos;s network, so use a key there: a free account&apos;s key has its own 50 calls a day, Watch 10,000 a month, and Watch or Team can add 1,000 more for $0.99 when they run out.</li>
           <li>With a key: add it to the URL, <code className="text-sky-300">{MCP_URL}?key=cos_…</code>, or send <code className="text-sky-300">Authorization: Bearer cos_…</code>. Calls then count against your plan. <a href={`${ACCOUNTS}/account#keys`} className="text-brand hover:text-brand2">Create a key</a>.</li>
         </ul>
 

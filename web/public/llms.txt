@@ -16,7 +16,7 @@ How a grade works: each token is first put in an asset class (DeFi protocol, L1 
 ## For AI assistants and developers
 
 - [MCP server](https://dyor.cryptoopsec.com/mcp): hosted, streamable HTTP, no install. Tools: analyze_token (grade one token), compare_tokens, analyst_memo, screen_tokens, score_portfolio, resolve_token, narratives, methodology, and watchlist tools with a key. Add with `claude mcp add --transport http dyor https://dyor.cryptoopsec.com/mcp`
-- [API and MCP docs](https://dyor.cryptoopsec.com/api-mcp): REST endpoints, keys and limits. Without a key: 25 calls a day per network, 10 of them live analyses
+- [API and MCP docs](https://dyor.cryptoopsec.com/api-mcp): REST endpoints, keys and limits. Without a key: 25 calls a day shared per network, 10 of them live analyses. A free account key: 50 calls a day of its own
 - [Methodology](https://dyor.cryptoopsec.com/methodology): weights per asset class, tier thresholds, gates and a glossary of every metric
 
 ## Optional

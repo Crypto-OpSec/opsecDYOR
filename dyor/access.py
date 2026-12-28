@@ -35,10 +35,14 @@ from typing import Any, Mapping
 from dyor import usage
 from dyor.config import get_settings
 
-# Anonymous callers get the free plan's allowance (kept in step with accounts' PLAN_LIMITS.free).
+# Anonymous callers share one allowance per network (an IP has no person behind it).
+# A free account gets its own, larger one (accounts' PLAN_LIMITS.free): that is the nudge.
 ANON_LIMITS = {"live_per_day": 10, "calls_per_day": 25, "calls_per_month": None}
+FREE_CALLS_PER_DAY = 50   # kept in step with accounts' PLAN_LIMITS.free, for the messages below
 
 UPGRADE_URL = "https://dyor.cryptoopsec.com/pricing"
+SIGNUP_URL = "https://accounts.cryptoopsec.com/login"
+TOPUP_URL = "https://accounts.cryptoopsec.com/account#usage"
 
 # Tools and deeper data: paid plans get all of it, free and anonymous callers a sample.
 FREE_PORTFOLIO_HOLDINGS = 3
@@ -195,19 +199,42 @@ def charge(caller: Caller, *, live: int = 0, call: bool = True) -> dict[str, Any
     if not enabled() or caller.kind == "ssr":
         return None
     costs = costs_for(caller, live=live, call=call)
-    refusal = usage.charge(caller.subject, costs, key_id=caller.key_id, enforce=not caller.exempt)
+    refusal = usage.charge(caller.subject, costs, key_id=caller.key_id, enforce=not caller.exempt,
+                           credits=credits_of(caller))
     if refusal is None:
         return None
     what = {"live": "live analyses today", "calls_d": "API and MCP calls today", "calls_m": "API and MCP calls this month"}[refusal.bucket]
+    pitch, action, url = limit_hint(caller, refusal.bucket, refusal.resets_at)
+    return {"error": f"limit reached: {refusal.limit} {what}. {pitch} {action}: {url}", "bucket": refusal.bucket,
+            "limit": refusal.limit, "used": refusal.used, "resets_at": refusal.resets_at,
+            "upgrade": UPGRADE_URL, "pitch": pitch, "action": action, "action_url": url}
+
+
+def credits_of(caller: Caller) -> tuple[str, int] | None:
+    """Bought call packs: (the buyer's credit subject, calls bought in all), signed in by accounts."""
+    n, of = caller.limits.get("credits"), caller.limits.get("credits_of")
+    return (f"c:{of}", int(n)) if of and isinstance(n, int) and n > 0 else None
+
+
+def limit_hint(caller: Caller, bucket: str, resets_at: str) -> tuple[str, str, str]:
+    """What to say when a limit is hit (no URLs in it), and the one next step: (pitch, action label, URL)."""
+    resets = resets_at.replace("T", " ")[:16]
     if caller.kind == "anon":
-        hint = ("Sign in for your own allowance, or create a free API key at https://accounts.cryptoopsec.com/account#keys "
-                "(MCP clients: add ?key=cos_... to the server URL).")
-    elif caller.plan == "free":
-        hint = f"Upgrade for a higher limit: {UPGRADE_URL}"
-    else:
-        hint = f"Your plan's limit resets at {refusal.resets_at} UTC; higher limits: {UPGRADE_URL}"
-    return {"error": f"limit reached: {refusal.limit} {what}. {hint}", "bucket": refusal.bucket,
-            "limit": refusal.limit, "used": refusal.used, "resets_at": refusal.resets_at, "upgrade": UPGRADE_URL}
+        own = ("its own 10 live analyses a day" if bucket == "live"
+               else f"its own {FREE_CALLS_PER_DAY} API or MCP calls a day")
+        return (f"Without an account this allowance is shared by everyone on your network. A free account has {own}. "
+                "Sign up with email or Telegram, then create a key (MCP clients: add ?key=cos_... to the server URL).",
+                "Create a free account", SIGNUP_URL)
+    if caller.plan in ("free", ""):
+        return (f"It resets at {resets} UTC. Watch ($7.99 a month) raises this to 10,000 calls a month and 200 live analyses "
+                "a day, with Telegram alerts, a 50-token watchlist and the full tools.",
+                "Get Watch", UPGRADE_URL)
+    if bucket in usage.CALL_BUCKETS:
+        more = "move up to Team for 100,000 calls a month" if caller.plan == "pro" else "ask us about Enterprise"
+        return (f"It resets at {resets} UTC. Add 1,000 more calls for $0.99 (they never expire), or {more}.",
+                "Add 1,000 calls for $0.99", TOPUP_URL)
+    more = "Team gives 2,000 a day." if caller.plan == "pro" else "Enterprise goes higher."
+    return (f"It resets at {resets} UTC. {more}", "See plans", UPGRADE_URL)
 
 
 # ---- keep keys out of the logs -------------------------------------------------------

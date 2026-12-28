@@ -113,7 +113,8 @@ def test_web_counts_only_live_api_counts_calls(metering):
     for _ in range(25):
         assert access.charge(api) is None
     r = access.charge(api)
-    assert r and r["bucket"] == "calls_d" and r["limit"] == 25 and "API key" in r["error"]
+    assert r and r["bucket"] == "calls_d" and r["limit"] == 25 and "free account" in r["error"]
+    assert r["action_url"] == access.SIGNUP_URL and "http" not in r["pitch"]
 
 
 def test_paid_counts_monthly_and_live(metering):
@@ -182,3 +183,42 @@ def test_access_log_redacts_url_keys():
     access._RedactKeys().filter(rec)
     msg = rec.getMessage()
     assert "secretpart" not in msg and "key=cos_AbCdEfGh_…&x=1" in msg
+
+
+# ---- bought call packs and limit messages ---------------------------------------------------
+
+def test_credits_cover_calls_past_the_allowance_then_run_out():
+    cr = ("c:u:buyer", 2)
+    assert usage.charge("u:c", {"calls_m": (1, 1)}, credits=cr, now=T0) is None      # the plan's own call
+    assert usage.charge("u:c", {"calls_m": (1, 1)}, credits=cr, now=T0) is None      # a bought one
+    assert usage.charge("u:c", {"calls_m": (1, 1), "live": (1, 5)}, credits=cr, now=T0) is None
+    assert usage.credits_used("c:u:buyer") == 2
+    r = usage.charge("u:c", {"calls_m": (1, 1)}, credits=cr, now=T0)
+    assert r and r.bucket == "calls_m"
+    assert usage.credits_used("c:u:buyer") == 2 and usage.snapshot("u:c", now=T0)["calls_month"] == 3
+
+
+def test_credits_never_pay_for_live_analyses():
+    r = usage.charge("u:d", {"live": (1, 0)}, credits=("c:u:d", 100), now=T0)
+    assert r and r.bucket == "live" and usage.credits_used("c:u:d") == 0
+
+
+def test_caller_credits_come_from_signed_limits(metering):
+    lim = {"live_per_day": 200, "calls_per_day": None, "calls_per_month": 1, "credits": 1000, "credits_of": "u:own"}
+    pro = access.Caller("key", "u:own", lim, plan="pro", surface="api")
+    assert access.credits_of(pro) == ("c:u:own", 1000)
+    assert access.charge(pro) is None and access.charge(pro) is None
+    assert usage.credits_used("c:u:own") == 1
+    assert access.credits_of(access.Caller("anon", "ip:q", dict(access.ANON_LIMITS))) is None
+
+
+def test_limit_messages_upsell_the_next_step(metering):
+    free = access.Caller("user", "u:f", {"live_per_day": 10, "calls_per_day": 0, "calls_per_month": None}, plan="free", surface="api")
+    r = access.charge(free)
+    assert r["action"] == "Get Watch" and "10,000 calls a month" in r["pitch"] and r["action_url"] == access.UPGRADE_URL
+    pro = access.Caller("key", "u:w", {"live_per_day": 200, "calls_per_day": None, "calls_per_month": 0}, plan="pro", surface="api")
+    r = access.charge(pro)
+    assert r["action_url"] == access.TOPUP_URL and "$0.99" in r["pitch"] and "Team" in r["pitch"]
+    team = access.Caller("key", "t:x", {"live_per_day": 0, "calls_per_day": None, "calls_per_month": 100}, plan="business", surface="api")
+    r = access.charge(team, live=1)
+    assert r["bucket"] == "live" and r["action"] == "See plans"

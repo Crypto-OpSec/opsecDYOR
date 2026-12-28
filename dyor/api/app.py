@@ -185,7 +185,7 @@ def me(request: Request):
 
 
 @app.get("/internal/usage", include_in_schema=False)
-def internal_usage(request: Request, bs: str = Query(...), keys: str = "") -> dict[str, Any]:
+def internal_usage(request: Request, bs: str = Query(...), keys: str = "", cr: str = "") -> dict[str, Any]:
     """Usage counts for the accounts service (loopback, shared secret; nginx never routes /internal)."""
     from dyor import access, usage
 
@@ -197,6 +197,7 @@ def internal_usage(request: Request, bs: str = Query(...), keys: str = "") -> di
     out: dict[str, Any] = usage.snapshot(bs)
     out["shared"] = bs.startswith("t:")
     out["keys"] = {k: usage.snapshot(f"k:{k}") for k in keys.split(",")[:50] if k.strip()}
+    out["credits_used"] = usage.credits_used(f"c:{cr}") if cr else 0   # bought call packs, by the buyer
     out["metering"] = access.enabled()
     return out
 

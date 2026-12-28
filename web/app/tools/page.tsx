@@ -1,13 +1,21 @@
 "use client";
 import { track } from "@/lib/analytics";
 import { useState } from "react";
-import { api, type BacktestResult, type BarbellResult, type PortfolioResult } from "@/lib/api";
+import { ApiError, api, type BacktestResult, type BarbellResult, type PortfolioResult } from "@/lib/api";
 import { fmt, Spinner, TierBadge, Warning } from "@/components/ui";
 import TokenLink from "@/components/TokenLink";
 import { useStickyState } from "@/components/AppState";
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { hasTools, useAccount } from "@/lib/account";
+import LimitNotice from "@/components/LimitNotice";
+
+/** A failed run: a plan limit gets its upsell card, anything else a plain line. */
+function Failure({ error }: { error: Error | null }) {
+  if (!error) return null;
+  if (error instanceof ApiError && error.limit) return <LimitNotice info={error.limit} />;
+  return <div className="text-rose-300">{error.message}</div>;
+}
 
 function usePaid() {
   const { user, loading } = useAccount();
@@ -49,7 +57,7 @@ function PortfolioTool() {
   const [input, setInput] = useStickyState("tools:pf:input", "bitcoin, ethereum, aave");
   const [res, setRes] = useStickyState<PortfolioResult | null>("tools:pf:res", null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   async function run() {
     const tokens = input.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean).join(",");
@@ -57,7 +65,7 @@ function PortfolioTool() {
     setLoading(true); setError(null); setRes(null);
     track("tool_run", "portfolio");
     try { setRes(await api.portfolio(tokens)); }
-    catch (e: any) { setError(e.message); }
+    catch (e: any) { setError(e instanceof Error ? e : new Error(String(e))); }
     finally { setLoading(false); }
   }
 
@@ -68,7 +76,7 @@ function PortfolioTool() {
       <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} className="input" />
       <button onClick={run} disabled={loading} className="btn">{loading ? "Scoring..." : "Score portfolio"}</button>
       {loading && <Spinner label="Analyzing each holding live..." />}
-      {error && <div className="text-rose-300">{error}</div>}
+      <Failure error={error} />
       {res && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-4 text-sm">
@@ -102,13 +110,13 @@ function BarbellTool() {
   const [n, setN] = useStickyState("tools:bb:n", 5);
   const [res, setRes] = useStickyState<BarbellResult | null>("tools:bb:res", null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   async function run() {
     setLoading(true); setError(null); setRes(null);
     track("tool_run", "barbell");
     try { setRes(await api.barbell(n)); }
-    catch (e: any) { setError(e.message); }
+    catch (e: any) { setError(e instanceof Error ? e : new Error(String(e))); }
     finally { setLoading(false); }
   }
 
@@ -123,7 +131,7 @@ function BarbellTool() {
         <button onClick={run} disabled={loading} className="btn">{loading ? "Building..." : "Build barbell"}</button>
       </div>
       {loading && <Spinner />}
-      {error && <div className="text-rose-300">{error}</div>}
+      <Failure error={error} />
       {res && (
         <div className="space-y-2">
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
@@ -147,13 +155,13 @@ function BarbellTool() {
 function BacktestTool() {
   const [res, setRes] = useStickyState<BacktestResult | null>("tools:bt:res", null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   async function run() {
     setLoading(true); setRes(null); setError(null);
     track("tool_run", "backtest");
     try { setRes(await api.backtest()); }
-    catch (e: any) { setError(e.message); }
+    catch (e: any) { setError(e instanceof Error ? e : new Error(String(e))); }
     finally { setLoading(false); }
   }
 
@@ -163,7 +171,7 @@ function BacktestTool() {
       <p className="text-sm text-muted">Per-tier forward return from your persisted runs. Small/noisy until <code>dyor refresh</code> runs accumulate.</p>
       <button onClick={run} disabled={loading} className="btn">{loading ? "Running..." : "Run backtest"}</button>
       {loading && <Spinner />}
-      {error && <div className="text-rose-300">{error}</div>}
+      <Failure error={error} />
       {res && (
         <div className="space-y-2">
           <div className="text-xs text-muted">{res.samples} samples, {res.tokens ?? 0} tokens</div>
